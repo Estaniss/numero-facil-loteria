@@ -1,15 +1,9 @@
 import { numberRange } from '../configs';
+import { LotteryValidationError } from '../errors';
 import type { LotteryConfig, Random, SingleGameOptions } from '../types';
 import { validateSingleGameOptions } from '../validators';
 import { defaultRandom } from './random';
 import { sampleDistinct } from './sampling';
-
-export class LotteryValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'LotteryValidationError';
-  }
-}
 
 /**
  * Gera um jogo avulso: dezenas fixas + sorteio uniforme (Fisher-Yates parcial)
@@ -32,3 +26,5 @@ export function generateSingleGame(
 
   return [...fixed, ...drawn].sort((a, b) => a - b);
 }
+
+export { LotteryValidationError };

@@ -1,5 +1,5 @@
 import { numberRange } from '../configs';
-import { combinationsCount } from '../statistics';
+import { combinationsCount } from '../statistics/combinatorics';
 import type {
   ClosureBalance,
   ClosureOptions,
@@ -10,7 +10,7 @@ import type {
 import { validateClosureOptions } from '../validators';
 import { defaultRandom } from './random';
 import { sampleDistinct } from './sampling';
-import { LotteryValidationError } from './single';
+import { LotteryValidationError } from '../errors';
 
 const GREEDY_ATTEMPTS = 20;
 const STRICT_RESTARTS = 60;

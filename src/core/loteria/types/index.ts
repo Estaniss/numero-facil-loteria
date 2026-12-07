@@ -71,3 +71,35 @@ export interface ClosureResult {
   readonly frequencies: readonly NumberFrequency[];
   readonly balance: ClosureBalance;
 }
+
+/** Faixa de premiação de um jogo: "pelo menos N acertos", ou "exatamente 0" (Lotomania). */
+export type TierRule = 'atLeast' | 'exactly';
+
+export interface TierProbability {
+  readonly hits: number;
+  /** Probabilidade de um jogo fazer exatamente `hits` acertos. */
+  readonly probability: number;
+  /** 1 / probability ("1 chance em X"). */
+  readonly oneIn: number;
+}
+
+export interface SetProbabilityOptions {
+  readonly random?: Random;
+  /** Número de sorteios simulados (usado só quando o cálculo exato não é viável). */
+  readonly trials?: number;
+  /** Limite de estados do cálculo exato; acima disso usa simulação. */
+  readonly maxExactStates?: number;
+}
+
+export interface SetTierProbability {
+  readonly hits: number;
+  readonly rule: TierRule;
+  /** Chance de pelo menos um jogo do conjunto cair na faixa. */
+  readonly probability: number;
+  /** Meia-largura do intervalo de 95% (0 no cálculo exato). */
+  readonly margin: number;
+  readonly method: 'exact' | 'simulation';
+  readonly trials?: number;
+  /** Limite superior exato: chance individual x quantidade de jogos (ignora a sobreposição). */
+  readonly upperBound: number;
+}

@@ -1,5 +1,5 @@
 import { MAX_CLOSURE_GAMES, formatNumber, totalNumbers } from '../configs';
-import { combinationsCount } from '../statistics';
+import { combinationsCount } from '../statistics/combinatorics';
 import type {
   ClosureOptions,
   LotteryConfig,
