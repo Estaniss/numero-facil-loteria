@@ -22,7 +22,10 @@ export type ValidationErrorCode =
   | 'DUPLICATE_NUMBER'
   | 'FIXED_EXCLUDED_CONFLICT'
   | 'TOO_MANY_FIXED'
-  | 'NOT_ENOUGH_NUMBERS';
+  | 'NOT_ENOUGH_NUMBERS'
+  | 'INVALID_POOL_SIZE'
+  | 'INVALID_GAMES_COUNT'
+  | 'TOO_MANY_GAMES';
 
 export type ValidationResult =
   | { readonly ok: true }
@@ -31,4 +34,40 @@ export type ValidationResult =
 export interface SingleGameOptions {
   readonly fixed?: readonly number[];
   readonly excluded?: readonly number[];
+}
+
+export interface ClosureOptions {
+  /** Quantidade de dezenas do pool (inclui as fixas). */
+  readonly poolSize: number;
+  readonly gamesCount: number;
+  readonly fixed?: readonly number[];
+  readonly excluded?: readonly number[];
+}
+
+export interface NumberFrequency {
+  readonly number: number;
+  readonly count: number;
+}
+
+export interface ClosureBalance {
+  /** Menor e maior frequência entre as dezenas variáveis (fixas ficam de fora). */
+  readonly minCount: number;
+  readonly maxCount: number;
+  /** maxCount - minCount. */
+  readonly spread: number;
+  /** Menor spread matematicamente possível: 0 se a divisão é exata, senão 1. */
+  readonly idealSpread: number;
+  readonly isOptimal: boolean;
+  /** 0 a 1. 1 = equilíbrio ótimo. */
+  readonly score: number;
+  /** false quando há mais dezenas no pool do que vagas nos jogos. */
+  readonly coversAllPool: boolean;
+}
+
+export interface ClosureResult {
+  readonly pool: readonly number[];
+  readonly games: readonly (readonly number[])[];
+  /** Frequência de cada dezena do pool, ordenada por dezena. */
+  readonly frequencies: readonly NumberFrequency[];
+  readonly balance: ClosureBalance;
 }

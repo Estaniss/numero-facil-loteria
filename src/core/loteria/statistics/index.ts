@@ -1,0 +1,1 @@
+export { combinationsCount } from './combinatorics';

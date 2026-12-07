@@ -57,3 +57,6 @@ export function numberRange(config: LotteryConfig): number[] {
 export function formatNumber(n: number): string {
   return n.toString().padStart(2, '0');
 }
+
+/** Teto de jogos por fechamento (protege o desempenho em aparelhos intermediários). */
+export const MAX_CLOSURE_GAMES = 100;

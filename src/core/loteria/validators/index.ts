@@ -1,5 +1,7 @@
-import { formatNumber } from '../configs';
+import { MAX_CLOSURE_GAMES, formatNumber, totalNumbers } from '../configs';
+import { combinationsCount } from '../statistics';
 import type {
+  ClosureOptions,
   LotteryConfig,
   SingleGameOptions,
   ValidationErrorCode,
@@ -71,6 +73,55 @@ export function validateSingleGameOptions(
     return fail(
       'NOT_ENOUGH_NUMBERS',
       `Restam apenas ${available} dezenas disponíveis, mas o jogo precisa de ${config.picksPerGame}. Reduza as exclusões.`,
+    );
+  }
+  return OK;
+}
+
+/** Valida um fechamento: pool, quantidade de jogos, fixas, excluídas e viabilidade. */
+export function validateClosureOptions(
+  config: LotteryConfig,
+  options: ClosureOptions,
+): ValidationResult {
+  const { poolSize, gamesCount } = options;
+  const fixed = options.fixed ?? [];
+  const excluded = options.excluded ?? [];
+
+  const lists = validateSingleGameOptions(config, { fixed, excluded });
+  if (!lists.ok && lists.code !== 'NOT_ENOUGH_NUMBERS' && lists.code !== 'TOO_MANY_FIXED') {
+    return lists;
+  }
+
+  if (fixed.length >= config.picksPerGame) {
+    return fail(
+      'TOO_MANY_FIXED',
+      `No fechamento, use no máximo ${config.picksPerGame - 1} dezenas fixas na ${config.name} para sobrar ao menos uma dezena variável.`,
+    );
+  }
+
+  const maxPool = totalNumbers(config) - excluded.length;
+  if (!Number.isInteger(poolSize) || poolSize < config.picksPerGame || poolSize > maxPool) {
+    return fail(
+      'INVALID_POOL_SIZE',
+      `O pool da ${config.name} deve ter entre ${config.picksPerGame} e ${maxPool} dezenas${excluded.length > 0 ? ' (considerando as exclusões)' : ''}.`,
+    );
+  }
+
+  if (!Number.isInteger(gamesCount) || gamesCount < 1 || gamesCount > MAX_CLOSURE_GAMES) {
+    return fail(
+      'INVALID_GAMES_COUNT',
+      `A quantidade de jogos deve ser um número inteiro entre 1 e ${MAX_CLOSURE_GAMES}.`,
+    );
+  }
+
+  const possible = combinationsCount(
+    poolSize - fixed.length,
+    config.picksPerGame - fixed.length,
+  );
+  if (gamesCount > possible) {
+    return fail(
+      'TOO_MANY_GAMES',
+      `Com esse pool só existem ${possible} combinações diferentes. Reduza os jogos ou aumente o pool.`,
     );
   }
   return OK;
