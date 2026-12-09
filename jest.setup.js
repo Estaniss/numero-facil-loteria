@@ -1,0 +1,19 @@
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+}));
+
+// Os ícones carregam fonte de forma assíncrona; no teste basta um marcador estático.
+jest.mock('@expo/vector-icons', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  const Ionicons = ({ name }) => React.createElement(Text, { testID: `icon-${name}` });
+  Ionicons.glyphMap = {};
+  return { Ionicons };
+});

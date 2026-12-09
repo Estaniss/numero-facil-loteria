@@ -1,6 +1,6 @@
+import { LotteryValidationError, createSeededRandom, generateSingleGame } from '..';
 import { LOTTERIES, LOTTERY_IDS } from '../../configs';
 import { validateSingleGameOptions } from '../../validators';
-import { LotteryValidationError, createSeededRandom, generateSingleGame } from '..';
 
 describe('generateSingleGame', () => {
   it.each(LOTTERY_IDS)('%s: gera a quantidade correta, única, ordenada e no intervalo', (id) => {
@@ -47,9 +47,9 @@ describe('generateSingleGame', () => {
   it('com exclusões no limite, usa exatamente as dezenas restantes', () => {
     const c = LOTTERIES.lotofacil; // 25 - 10 excluídas = 15 disponíveis
     const excluded = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    expect(generateSingleGame(c, { excluded })).toEqual(
-      [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
-    );
+    expect(generateSingleGame(c, { excluded })).toEqual([
+      11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+    ]);
   });
 
   it('distribui as dezenas de forma aproximadamente uniforme', () => {

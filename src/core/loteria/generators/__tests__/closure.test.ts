@@ -1,7 +1,7 @@
+import { LotteryValidationError, createSeededRandom, generateClosure } from '..';
 import { LOTTERIES, MAX_CLOSURE_GAMES } from '../../configs';
 import type { ClosureOptions, ClosureResult, LotteryConfig } from '../../types';
 import { validateClosureOptions } from '../../validators';
-import { LotteryValidationError, createSeededRandom, generateClosure } from '..';
 
 function expectValidClosure(config: LotteryConfig, options: ClosureOptions, r: ClosureResult) {
   const pool = new Set(r.pool);
@@ -33,18 +33,25 @@ describe('generateClosure — exemplos da spec', () => {
     ['Lotomania 100 dezenas, 10 jogos', LOTTERIES.lotomania, 100, 10],
   ];
 
-  it.each(cases)('%s: válido, sem repetição e equilíbrio ótimo', (_n, config, poolSize, gamesCount) => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const options = { poolSize, gamesCount };
-      const r = generateClosure(config, options, createSeededRandom(seed));
-      expectValidClosure(config, options, r);
-      expect(r.balance.isOptimal).toBe(true);
-      expect(r.balance.score).toBe(1);
-    }
-  });
+  it.each(cases)(
+    '%s: válido, sem repetição e equilíbrio ótimo',
+    (_n, config, poolSize, gamesCount) => {
+      for (let seed = 1; seed <= 30; seed++) {
+        const options = { poolSize, gamesCount };
+        const r = generateClosure(config, options, createSeededRandom(seed));
+        expectValidClosure(config, options, r);
+        expect(r.balance.isOptimal).toBe(true);
+        expect(r.balance.score).toBe(1);
+      }
+    },
+  );
 
   it('Mega-Sena 10 dezenas / 5 jogos: todas as dezenas aparecem exatamente 3 vezes', () => {
-    const r = generateClosure(LOTTERIES.megasena, { poolSize: 10, gamesCount: 5 }, createSeededRandom(9));
+    const r = generateClosure(
+      LOTTERIES.megasena,
+      { poolSize: 10, gamesCount: 5 },
+      createSeededRandom(9),
+    );
     expect(r.frequencies.every((f) => f.count === 3)).toBe(true);
     expect(r.balance.spread).toBe(0);
     expect(r.balance.idealSpread).toBe(0);
@@ -59,7 +66,9 @@ describe('generateClosure — fixas e excluídas', () => {
       const r = generateClosure(config, options, createSeededRandom(seed));
       expectValidClosure(config, options, r);
       expect(r.balance.isOptimal).toBe(true);
-      expect(r.frequencies.filter((f) => [1, 2, 3].includes(f.number)).every((f) => f.count === 8)).toBe(true);
+      expect(
+        r.frequencies.filter((f) => [1, 2, 3].includes(f.number)).every((f) => f.count === 8),
+      ).toBe(true);
     }
   });
 
@@ -90,7 +99,11 @@ describe('generateClosure — sem combinações repetidas', () => {
   });
 
   it('pool igual ao tamanho do jogo gera um único jogo', () => {
-    const r = generateClosure(LOTTERIES.quina, { poolSize: 5, gamesCount: 1 }, createSeededRandom(1));
+    const r = generateClosure(
+      LOTTERIES.quina,
+      { poolSize: 5, gamesCount: 1 },
+      createSeededRandom(1),
+    );
     expect(r.games).toHaveLength(1);
     expect(r.games[0]).toEqual([...r.pool]);
   });
@@ -114,9 +127,17 @@ describe('generateClosure — equilíbrio e cobertura', () => {
   });
 
   it('sinaliza quando o pool não cabe nos jogos (dezenas esquecidas inevitáveis)', () => {
-    const r = generateClosure(LOTTERIES.lotofacil, { poolSize: 25, gamesCount: 1 }, createSeededRandom(1));
+    const r = generateClosure(
+      LOTTERIES.lotofacil,
+      { poolSize: 25, gamesCount: 1 },
+      createSeededRandom(1),
+    );
     expect(r.balance.coversAllPool).toBe(false);
-    const ok = generateClosure(LOTTERIES.lotofacil, { poolSize: 18, gamesCount: 2 }, createSeededRandom(1));
+    const ok = generateClosure(
+      LOTTERIES.lotofacil,
+      { poolSize: 18, gamesCount: 2 },
+      createSeededRandom(1),
+    );
     expect(ok.balance.coversAllPool).toBe(true);
     expect(ok.frequencies.every((f) => f.count >= 1)).toBe(true);
   });
@@ -152,19 +173,31 @@ describe('validateClosureOptions', () => {
   it('rejeita configurações impossíveis com o código certo', () => {
     expect(code(lf, { poolSize: 14, gamesCount: 1 })).toBe('INVALID_POOL_SIZE');
     expect(code(lf, { poolSize: 26, gamesCount: 1 })).toBe('INVALID_POOL_SIZE');
-    expect(code(lf, { poolSize: 20, gamesCount: 1, excluded: [1, 2, 3, 4, 5, 6] })).toBe('INVALID_POOL_SIZE');
+    expect(code(lf, { poolSize: 20, gamesCount: 1, excluded: [1, 2, 3, 4, 5, 6] })).toBe(
+      'INVALID_POOL_SIZE',
+    );
     expect(code(lf, { poolSize: 18.5, gamesCount: 1 })).toBe('INVALID_POOL_SIZE');
     expect(code(lf, { poolSize: 18, gamesCount: 0 })).toBe('INVALID_GAMES_COUNT');
-    expect(code(lf, { poolSize: 18, gamesCount: MAX_CLOSURE_GAMES + 1 })).toBe('INVALID_GAMES_COUNT');
+    expect(code(lf, { poolSize: 18, gamesCount: MAX_CLOSURE_GAMES + 1 })).toBe(
+      'INVALID_GAMES_COUNT',
+    );
     expect(code(LOTTERIES.megasena, { poolSize: 7, gamesCount: 8 })).toBe('TOO_MANY_GAMES');
     expect(code(LOTTERIES.megasena, { poolSize: 6, gamesCount: 2 })).toBe('TOO_MANY_GAMES');
-    expect(code(LOTTERIES.quina, { poolSize: 8, gamesCount: 1, fixed: [1, 2, 3, 4, 5] })).toBe('TOO_MANY_FIXED');
-    expect(code(lf, { poolSize: 18, gamesCount: 1, fixed: [1], excluded: [1] })).toBe('FIXED_EXCLUDED_CONFLICT');
+    expect(code(LOTTERIES.quina, { poolSize: 8, gamesCount: 1, fixed: [1, 2, 3, 4, 5] })).toBe(
+      'TOO_MANY_FIXED',
+    );
+    expect(code(lf, { poolSize: 18, gamesCount: 1, fixed: [1], excluded: [1] })).toBe(
+      'FIXED_EXCLUDED_CONFLICT',
+    );
     expect(code(lf, { poolSize: 18, gamesCount: 1, fixed: [99] })).toBe('OUT_OF_RANGE');
   });
 
   it('generateClosure lança erro claro', () => {
-    expect(() => generateClosure(lf, { poolSize: 10, gamesCount: 1 })).toThrow(LotteryValidationError);
-    expect(() => generateClosure(LOTTERIES.megasena, { poolSize: 7, gamesCount: 8 })).toThrow(/combinações diferentes/);
+    expect(() => generateClosure(lf, { poolSize: 10, gamesCount: 1 })).toThrow(
+      LotteryValidationError,
+    );
+    expect(() => generateClosure(LOTTERIES.megasena, { poolSize: 7, gamesCount: 8 })).toThrow(
+      /combinações diferentes/,
+    );
   });
 });

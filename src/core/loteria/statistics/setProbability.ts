@@ -9,12 +9,7 @@ import type {
   TierRule,
 } from '../types';
 import { validateNumberList } from '../validators';
-import {
-  combFloat,
-  matchesTier,
-  singleGameRuleProbability,
-  tierRule,
-} from './hypergeometric';
+import { combFloat, matchesTier, singleGameRuleProbability, tierRule } from './hypergeometric';
 
 const DEFAULT_MAX_EXACT_STATES = 200_000;
 const MAX_EXACT_GAMES = 20;
@@ -261,9 +256,6 @@ export function setTierProbabilities(
     margin: outcome.margins[i],
     method: outcome.method,
     ...(outcome.trials === undefined ? {} : { trials: outcome.trials }),
-    upperBound: Math.min(
-      1,
-      games.length * singleGameRuleProbability(config, tier.hits, tier.rule),
-    ),
+    upperBound: Math.min(1, games.length * singleGameRuleProbability(config, tier.hits, tier.rule)),
   }));
 }

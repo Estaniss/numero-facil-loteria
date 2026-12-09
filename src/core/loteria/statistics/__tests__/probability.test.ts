@@ -1,7 +1,3 @@
-import { LOTTERIES, LOTTERY_IDS } from '../../configs';
-import { createSeededRandom, generateClosure } from '../../generators';
-import { LotteryValidationError } from '../../errors';
-import type { LotteryConfig } from '../../types';
 import {
   anyPrizeProbability,
   expectedPrizedGames,
@@ -9,6 +5,10 @@ import {
   setTierProbabilities,
   singleGameTierProbabilities,
 } from '..';
+import { LOTTERIES, LOTTERY_IDS } from '../../configs';
+import { LotteryValidationError } from '../../errors';
+import { createSeededRandom, generateClosure } from '../../generators';
+import type { LotteryConfig } from '../../types';
 
 // ---- referência independente, com inteiros exatos (BigInt) ----
 const big = (n: number) => BigInt(n);
@@ -41,9 +41,7 @@ describe('distribuição hipergeométrica (um jogo)', () => {
   it('reproduz as chances oficiais das faixas principais', () => {
     // A Caixa divulga "1 em X" truncado (ex.: Lotomania 20 pontos = 11.372.635,885...).
     const oneIn = (id: keyof typeof LOTTERIES, hits: number) =>
-      Math.floor(
-        singleGameTierProbabilities(LOTTERIES[id]).find((t) => t.hits === hits)!.oneIn,
-      );
+      Math.floor(singleGameTierProbabilities(LOTTERIES[id]).find((t) => t.hits === hits)!.oneIn);
     expect(oneIn('lotofacil', 15)).toBe(3268760);
     expect(oneIn('lotofacil', 11)).toBe(11);
     expect(oneIn('megasena', 6)).toBe(50063860);
@@ -136,7 +134,11 @@ describe('probabilidade do conjunto', () => {
 
   it('jogos idênticos não aumentam a probabilidade do conjunto', () => {
     const one = setTierProbabilities(tiny, [[1, 2, 3]]);
-    const three = setTierProbabilities(tiny, [[1, 2, 3], [1, 2, 3], [1, 2, 3]]);
+    const three = setTierProbabilities(tiny, [
+      [1, 2, 3],
+      [1, 2, 3],
+      [1, 2, 3],
+    ]);
     one.forEach((r, i) => expect(three[i].probability).toBeCloseTo(r.probability, 12));
   });
 

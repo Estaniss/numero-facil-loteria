@@ -10,6 +10,7 @@
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
+      "expo-router",
       "@react-native-firebase/app",
       "@react-native-firebase/crashlytics",
       [
@@ -18,6 +19,7 @@
           "androidAppId": "ca-app-pub-3940256099942544~3347511713"
         }
       ]
-    ]
+    ],
+    "scheme": "numerofacilloteria"
   }
 }
