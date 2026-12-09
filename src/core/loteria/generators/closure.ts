@@ -173,7 +173,8 @@ export function generateClosure(
   let built = null as ReturnType<typeof build>;
   for (let restart = 0; restart < STRICT_RESTARTS && !built; restart++) built = build(true);
   built ??= build(false);
-  if (!built) throw new Error('Não foi possível gerar combinações distintas para essa configuração.');
+  if (!built)
+    throw new Error('Não foi possível gerar combinações distintas para essa configuração.');
   const { counts, picks } = built;
   const games = picks.map((picked) => [...fixed, ...picked].sort(byNumber));
 

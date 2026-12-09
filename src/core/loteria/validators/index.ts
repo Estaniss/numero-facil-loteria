@@ -114,10 +114,7 @@ export function validateClosureOptions(
     );
   }
 
-  const possible = combinationsCount(
-    poolSize - fixed.length,
-    config.picksPerGame - fixed.length,
-  );
+  const possible = combinationsCount(poolSize - fixed.length, config.picksPerGame - fixed.length);
   if (gamesCount > possible) {
     return fail(
       'TOO_MANY_GAMES',
