@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { SingleGamePanel } from '@/components/game';
+import { ClosurePanel, SingleGamePanel } from '@/components/game';
 import { LotteryChip, OddsCard } from '@/components/lottery';
 import { AppText, FadeInView, Screen, SectionHeader, SegmentedControl } from '@/components/ui';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
@@ -66,7 +66,13 @@ export default function GenerateScreen() {
         </AppText>
       </FadeInView>
 
-      {mode === 'single' && <SingleGamePanel key={lotteryId} lottery={lottery} />}
+      {/* Os dois painéis ficam montados para não perder resultado e seleção ao alternar o tipo. */}
+      <View style={mode === 'single' ? undefined : styles.hidden}>
+        <SingleGamePanel key={`single-${lotteryId}`} lottery={lottery} />
+      </View>
+      <View style={mode === 'closure' ? undefined : styles.hidden}>
+        <ClosurePanel key={`closure-${lotteryId}`} lottery={lottery} />
+      </View>
 
       <FadeInView delay={120}>
         <OddsCard lottery={lottery} />
@@ -78,4 +84,5 @@ export default function GenerateScreen() {
 const styles = StyleSheet.create({
   section: { gap: 12 },
   chips: { gap: 8, paddingRight: 8 },
+  hidden: { display: 'none' },
 });
