@@ -17,3 +17,7 @@ jest.mock('@expo/vector-icons', () => {
   Ionicons.glyphMap = {};
   return { Ionicons };
 });
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(() => Promise.resolve(true)),
+}));
