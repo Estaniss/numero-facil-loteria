@@ -46,6 +46,15 @@ describe('ClosurePanel', () => {
     expect(screen.getByLabelText('Equilíbrio ótimo, 100%')).toBeTruthy();
   });
 
+  it('mostra as chances do conjunto abaixo do equilíbrio, com a esperança de jogos premiados', () => {
+    render(<ClosurePanel lottery={LOTTERIES.megasena} />);
+    press('Gerar fechamento');
+    expect(screen.getByText('Chances do conjunto')).toBeTruthy();
+    expect(screen.getByText('Jogos premiados esperados')).toBeTruthy();
+    expect(screen.getByText(/ de 5$/)).toBeTruthy();
+    expect(screen.getByLabelText('Calculando as chances do conjunto')).toBeTruthy();
+  });
+
   it('respeita fixas e excluídas e mostra as fixas nos jogos', () => {
     render(<ClosurePanel lottery={LOTTERIES.megasena} />);
     press('Dezena 07, livre');

@@ -3,6 +3,7 @@ import {
   expectedPrizedGames,
   hypergeometricPmf,
   setTierProbabilities,
+  setTierProbabilitiesAsync,
   singleGameTierProbabilities,
 } from '..';
 import { LOTTERIES, LOTTERY_IDS } from '../../configs';
@@ -201,5 +202,65 @@ describe('probabilidade do conjunto', () => {
     expect(() => setTierProbabilities(c, [[1, 2, 3]])).toThrow(/6 dezenas/);
     expect(() => setTierProbabilities(c, [[1, 2, 3, 4, 5, 61]])).toThrow(/fora do intervalo/);
     expect(() => setTierProbabilities(c, [[1, 1, 3, 4, 5, 6]])).toThrow(/repetida/);
+  });
+});
+
+describe('setTierProbabilitiesAsync', () => {
+  const noYield = () => Promise.resolve();
+
+  it('dá o mesmo resultado da versão síncrona (exato)', async () => {
+    const closure = generateClosure(
+      LOTTERIES.megasena,
+      { poolSize: 10, gamesCount: 5 },
+      createSeededRandom(11),
+    );
+    const sync = setTierProbabilities(LOTTERIES.megasena, closure.games);
+    const async = await setTierProbabilitiesAsync(LOTTERIES.megasena, closure.games, {
+      yieldToUI: noYield,
+    });
+    expect(async).toEqual(sync);
+  });
+
+  it('dá o mesmo resultado da versão síncrona (simulação), cede a vez e reporta progresso', async () => {
+    const closure = generateClosure(
+      LOTTERIES.lotomania,
+      { poolSize: 60, gamesCount: 5 },
+      createSeededRandom(8),
+    );
+    const sync = setTierProbabilities(LOTTERIES.lotomania, closure.games, {
+      random: createSeededRandom(9),
+    });
+    const yieldToUI = jest.fn(noYield);
+    const progress: number[] = [];
+    const async = await setTierProbabilitiesAsync(LOTTERIES.lotomania, closure.games, {
+      random: createSeededRandom(9),
+      yieldToUI,
+      onProgress: (f) => progress.push(f),
+    });
+    expect(async).toEqual(sync);
+    expect(yieldToUI.mock.calls.length).toBeGreaterThan(5); // não roda tudo de uma vez
+    expect(progress.length).toBeGreaterThan(5);
+    expect(progress.every((f, i) => f > 0 && f < 1 && (i === 0 || f > progress[i - 1]))).toBe(true);
+  });
+
+  it('interrompe quando cancelado e devolve null', async () => {
+    const closure = generateClosure(
+      LOTTERIES.lotomania,
+      { poolSize: 60, gamesCount: 5 },
+      createSeededRandom(8),
+    );
+    let calls = 0;
+    const result = await setTierProbabilitiesAsync(LOTTERIES.lotomania, closure.games, {
+      yieldToUI: noYield,
+      isCancelled: () => ++calls > 2,
+    });
+    expect(result).toBeNull();
+    expect(calls).toBe(3);
+  });
+
+  it('rejeita jogos inválidos', async () => {
+    await expect(setTierProbabilitiesAsync(LOTTERIES.megasena, [[1, 2, 3]])).rejects.toThrow(
+      LotteryValidationError,
+    );
   });
 });

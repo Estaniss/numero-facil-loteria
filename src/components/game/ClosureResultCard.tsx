@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { BalanceMeter } from './BalanceMeter';
 import { FrequencyGrid } from './FrequencyGrid';
 import { GameBalls } from './GameBalls';
+import { SetProbabilityCard } from './SetProbabilityCard';
 import { ShareActions } from './ShareActions';
 import { AppText } from '../ui/AppText';
 import { Button } from '../ui/Button';
@@ -88,6 +89,8 @@ export function ClosureResultCard({ lottery, result, fixed }: ClosureResultCardP
           nem aumenta a chance de um jogo ser sorteado.
         </AppText>
       </Card>
+
+      <SetProbabilityCard lottery={lottery} games={result.games} />
     </View>
   );
 }
