@@ -25,3 +25,11 @@ jest.mock('expo-clipboard', () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+
+// O cálculo assíncrono das chances tem testes próprios; nas demais suítes ele fica em "calculando".
+jest.mock('@/hooks/useSetProbabilities', () => ({
+  useSetProbabilities: () => ({
+    state: { status: 'loading', progress: null },
+    retry: jest.fn(),
+  }),
+}));

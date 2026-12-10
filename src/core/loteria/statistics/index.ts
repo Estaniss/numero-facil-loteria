@@ -5,4 +5,4 @@ export {
   hypergeometricPmf,
   singleGameTierProbabilities,
 } from './hypergeometric';
-export { setTierProbabilities } from './setProbability';
+export { setTierProbabilities, setTierProbabilitiesAsync } from './setProbability';

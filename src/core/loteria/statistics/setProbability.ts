@@ -4,6 +4,7 @@ import { defaultRandom } from '../generators/random';
 import type {
   LotteryConfig,
   Random,
+  SetProbabilityAsyncOptions,
   SetProbabilityOptions,
   SetTierProbability,
   TierRule,
@@ -18,6 +19,12 @@ const SIMULATION_WORK_BUDGET = 4e6;
 const MIN_TRIALS = 3_000;
 const MAX_TRIALS = 30_000;
 const Z_95 = 1.96;
+// Pontos de cessão de controle (a cada bloco de trabalho) no modo assíncrono.
+const EXACT_YIELD_EVERY = 4_000;
+const SIMULATION_CHUNK_WORK = 2e4;
+
+/** Cada `yield` entrega o progresso da simulação (0 a 1) ou `undefined` no cálculo exato. */
+type Steps<T> = Generator<number | undefined, T, undefined>;
 
 interface Tier {
   readonly hits: number;
@@ -73,12 +80,12 @@ function buildAtoms(config: LotteryConfig, games: readonly (readonly number[])[]
   return [...atoms.values()];
 }
 
-function exactProbabilities(
+function* exactProbabilities(
   config: LotteryConfig,
   games: readonly (readonly number[])[],
   tiers: readonly Tier[],
   maxStates: number,
-): number[] | null {
+): Steps<number[] | null> {
   const m = games.length;
   const draws = config.drawSize;
   if (m > MAX_EXACT_GAMES) return null;
@@ -101,7 +108,10 @@ function exactProbabilities(
     const atom = atoms[a];
     const stride = atom.games.reduce((sum, g) => sum + pow[g], 0);
     const next = new Map<number, number>();
+    let processed = 0;
     for (const [key, weight] of states) {
+      processed += 1;
+      if (processed % EXACT_YIELD_EVERY === 0) yield undefined;
       const drawn = Math.floor(key / space);
       const hitsPart = key - drawn * space;
       const maxT = Math.min(atom.size, draws - drawn);
@@ -147,13 +157,13 @@ function wilsonHalfWidth(p: number, trials: number): number {
   );
 }
 
-function simulateProbabilities(
+function* simulateProbabilities(
   config: LotteryConfig,
   games: readonly (readonly number[])[],
   tiers: readonly Tier[],
   trials: number,
   random: Random,
-): number[] {
+): Steps<number[]> {
   const total = totalNumbers(config);
   const draws = config.drawSize;
   const words = Math.ceil(total / 32);
@@ -169,8 +179,10 @@ function simulateProbabilities(
   const drawMask = new Uint32Array(words);
   const present = new Uint8Array(Math.min(config.picksPerGame, draws) + 1);
   const successes = new Array<number>(tiers.length).fill(0);
+  const chunk = Math.max(25, Math.floor(SIMULATION_CHUNK_WORK / (games.length * words)));
 
   for (let trial = 0; trial < trials; trial++) {
+    if (trial > 0 && trial % chunk === 0) yield trial / trials;
     drawMask.fill(0);
     for (let i = 0; i < draws; i++) {
       const j = Math.min(i + Math.floor(random() * (total - i)), total - 1);
@@ -202,27 +214,15 @@ function defaultTrials(config: LotteryConfig, gamesCount: number): number {
   return Math.max(MIN_TRIALS, Math.min(MAX_TRIALS, affordable));
 }
 
-/**
- * Probabilidade de PELO MENOS UM jogo do conjunto cair em cada faixa de premiação,
- * considerando a sobreposição entre os jogos (nunca "probabilidade x quantidade").
- *
- * Regra da faixa: "N acertos ou mais"; na faixa de 0 acertos (Lotomania),
- * "exatamente 0 acertos".
- *
- * Método: cálculo exato quando o espaço de estados é pequeno; caso contrário,
- * simulação Monte Carlo com intervalo de confiança de 95% (`margin`). Em faixas
- * muito raras a simulação pode estimar 0: use `upperBound` (exato) como referência.
- * É matemática pura: não indica que o conjunto aumenta a chance de um jogo ser sorteado.
- */
-export function setTierProbabilities(
+function* computeSteps(
   config: LotteryConfig,
   games: readonly (readonly number[])[],
-  options: SetProbabilityOptions = {},
-): SetTierProbability[] {
+  options: SetProbabilityOptions,
+): Steps<SetTierProbability[]> {
   validateGames(config, games);
   const tiers: Tier[] = config.prizeTiers.map((hits) => ({ hits, rule: tierRule(hits) }));
 
-  const exact = exactProbabilities(
+  const exact = yield* exactProbabilities(
     config,
     games,
     tiers,
@@ -234,7 +234,7 @@ export function setTierProbabilities(
     outcome = { probabilities: exact, margins: exact.map(() => 0), method: 'exact' };
   } else {
     const trials = options.trials ?? defaultTrials(config, games.length);
-    const probabilities = simulateProbabilities(
+    const probabilities = yield* simulateProbabilities(
       config,
       games,
       tiers,
@@ -258,4 +258,52 @@ export function setTierProbabilities(
     ...(outcome.trials === undefined ? {} : { trials: outcome.trials }),
     upperBound: Math.min(1, games.length * singleGameRuleProbability(config, tier.hits, tier.rule)),
   }));
+}
+
+/**
+ * Probabilidade de PELO MENOS UM jogo do conjunto cair em cada faixa de premiação,
+ * considerando a sobreposição entre os jogos (nunca "probabilidade x quantidade").
+ *
+ * Regra da faixa: "N acertos ou mais"; na faixa de 0 acertos (Lotomania),
+ * "exatamente 0 acertos".
+ *
+ * Método: cálculo exato quando o espaço de estados é pequeno; caso contrário,
+ * simulação Monte Carlo com intervalo de confiança de 95% (`margin`). Em faixas
+ * muito raras a simulação pode estimar 0: use `upperBound` (exato) como referência.
+ * É matemática pura: não indica que o conjunto aumenta a chance de um jogo ser sorteado.
+ *
+ * Versão síncrona: bloqueia até terminar. Em interfaces, prefira `setTierProbabilitiesAsync`.
+ */
+export function setTierProbabilities(
+  config: LotteryConfig,
+  games: readonly (readonly number[])[],
+  options: SetProbabilityOptions = {},
+): SetTierProbability[] {
+  const steps = computeSteps(config, games, options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+const defaultYield = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Mesmo cálculo de `setTierProbabilities`, porém cedendo o controle a cada bloco de trabalho
+ * para a interface continuar responsiva. Retorna `null` se `isCancelled` passar a ser true.
+ * Com a mesma fonte de aleatoriedade, o resultado é idêntico ao da versão síncrona.
+ */
+export async function setTierProbabilitiesAsync(
+  config: LotteryConfig,
+  games: readonly (readonly number[])[],
+  options: SetProbabilityAsyncOptions = {},
+): Promise<SetTierProbability[] | null> {
+  const steps = computeSteps(config, games, options);
+  const yieldToUi = options.yieldToUI ?? defaultYield;
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (step.value !== undefined) options.onProgress?.(step.value);
+    if (options.isCancelled?.()) return null;
+    await yieldToUi();
+  }
 }

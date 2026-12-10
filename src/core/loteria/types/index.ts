@@ -91,6 +91,15 @@ export interface SetProbabilityOptions {
   readonly maxExactStates?: number;
 }
 
+export interface SetProbabilityAsyncOptions extends SetProbabilityOptions {
+  /** Consultado a cada bloco; se retornar true, o cálculo é interrompido (resultado `null`). */
+  readonly isCancelled?: () => boolean;
+  /** Progresso da simulação, de 0 a 1. */
+  readonly onProgress?: (fraction: number) => void;
+  /** Como ceder o controle à interface entre blocos (padrão: setTimeout 0). */
+  readonly yieldToUI?: () => Promise<void>;
+}
+
 export interface SetTierProbability {
   readonly hits: number;
   readonly rule: TierRule;

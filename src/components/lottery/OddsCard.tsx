@@ -8,18 +8,10 @@ import { singleGameTierProbabilities } from '@/core/loteria/statistics';
 import type { LotteryConfig } from '@/core/loteria/types';
 import { colors, lotteryAccent } from '@/theme';
 import { formatHits, formatOneIn } from '@/utils/format';
+import { sortTiers } from '@/utils/tiers';
 
 interface OddsCardProps {
   lottery: LotteryConfig;
-}
-
-/** Faixas de maior para menor acerto; a faixa de 0 acertos (Lotomania) vai por último. */
-function sortTiers<T extends { hits: number }>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => {
-    if (a.hits === 0) return 1;
-    if (b.hits === 0) return -1;
-    return b.hits - a.hits;
-  });
 }
 
 export function OddsCard({ lottery }: OddsCardProps) {
