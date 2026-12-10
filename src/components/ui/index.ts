@@ -7,3 +7,4 @@ export { FadeInView } from './FadeInView';
 export { Screen } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { SegmentedControl } from './SegmentedControl';
+export { Stepper } from './Stepper';

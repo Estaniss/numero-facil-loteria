@@ -75,6 +75,22 @@ describe('Gerar', () => {
     expect(screen.getByText(/Não garante premiação/)).toBeTruthy();
   });
 
+  it('mantém os dois tipos de geração montados ao alternar entre eles', () => {
+    render(<GenerateScreen />);
+    fireEvent.press(screen.getByLabelText('Gerar jogo'));
+    expect(screen.getByLabelText(/^Dezenas: /)).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Fechamento'));
+    expect(screen.getByLabelText('Gerar fechamento')).toBeTruthy();
+    expect(screen.queryByLabelText('Gerar jogo')).toBeNull(); // painel do avulso fica oculto
+    fireEvent.press(screen.getByLabelText('Gerar fechamento'));
+    expect(screen.getByText('Seu fechamento')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Jogo avulso'));
+    expect(screen.getByLabelText(/^Dezenas: /)).toBeTruthy(); // resultado anterior preservado
+    expect(screen.queryByText('Seu fechamento')).toBeNull();
+  });
+
   it('cai no padrão com parâmetros inválidos', () => {
     mockParams.mockReturnValue({ lottery: 'xyz', mode: 'abc' });
     render(<GenerateScreen />);

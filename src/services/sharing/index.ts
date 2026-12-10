@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Share } from 'react-native';
 
-export { APP_NAME, formatSingleGame } from './formatGame';
+export { APP_NAME, formatClosure, formatSingleGame } from './formatGame';
 
 export type ShareOutcome = 'shared' | 'dismissed' | 'error';
 

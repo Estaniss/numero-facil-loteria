@@ -118,7 +118,7 @@ export function validateClosureOptions(
   if (gamesCount > possible) {
     return fail(
       'TOO_MANY_GAMES',
-      `Com esse pool só existem ${possible} combinações diferentes. Reduza os jogos ou aumente o pool.`,
+      `Com esse pool ${possible === 1 ? 'só existe 1 combinação diferente' : `só existem ${possible} combinações diferentes`}. Reduza os jogos ou aumente o pool.`,
     );
   }
   return OK;

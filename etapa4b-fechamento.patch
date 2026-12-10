@@ -1,0 +1,1294 @@
+diff --git a/src/__tests__/screens.test.tsx b/src/__tests__/screens.test.tsx
+index bc06743..c833603 100644
+--- a/src/__tests__/screens.test.tsx
++++ b/src/__tests__/screens.test.tsx
+@@ -75,6 +75,22 @@ describe('Gerar', () => {
+     expect(screen.getByText(/Não garante premiação/)).toBeTruthy();
+   });
+ 
++  it('mantém os dois tipos de geração montados ao alternar entre eles', () => {
++    render(<GenerateScreen />);
++    fireEvent.press(screen.getByLabelText('Gerar jogo'));
++    expect(screen.getByLabelText(/^Dezenas: /)).toBeTruthy();
++
++    fireEvent.press(screen.getByLabelText('Fechamento'));
++    expect(screen.getByLabelText('Gerar fechamento')).toBeTruthy();
++    expect(screen.queryByLabelText('Gerar jogo')).toBeNull(); // painel do avulso fica oculto
++    fireEvent.press(screen.getByLabelText('Gerar fechamento'));
++    expect(screen.getByText('Seu fechamento')).toBeTruthy();
++
++    fireEvent.press(screen.getByLabelText('Jogo avulso'));
++    expect(screen.getByLabelText(/^Dezenas: /)).toBeTruthy(); // resultado anterior preservado
++    expect(screen.queryByText('Seu fechamento')).toBeNull();
++  });
++
+   it('cai no padrão com parâmetros inválidos', () => {
+     mockParams.mockReturnValue({ lottery: 'xyz', mode: 'abc' });
+     render(<GenerateScreen />);
+diff --git a/src/app/(tabs)/gerar.tsx b/src/app/(tabs)/gerar.tsx
+index cc8b098..986ee16 100644
+--- a/src/app/(tabs)/gerar.tsx
++++ b/src/app/(tabs)/gerar.tsx
+@@ -1,8 +1,8 @@
+ import { useLocalSearchParams } from 'expo-router';
+ import { useEffect, useState } from 'react';
+-import { ScrollView, StyleSheet } from 'react-native';
++import { ScrollView, StyleSheet, View } from 'react-native';
+ 
+-import { SingleGamePanel } from '@/components/game';
++import { ClosurePanel, SingleGamePanel } from '@/components/game';
+ import { LotteryChip, OddsCard } from '@/components/lottery';
+ import { AppText, FadeInView, Screen, SectionHeader, SegmentedControl } from '@/components/ui';
+ import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
+@@ -66,7 +66,13 @@ export default function GenerateScreen() {
+         </AppText>
+       </FadeInView>
+ 
+-      {mode === 'single' && <SingleGamePanel key={lotteryId} lottery={lottery} />}
++      {/* Os dois painéis ficam montados para não perder resultado e seleção ao alternar o tipo. */}
++      <View style={mode === 'single' ? undefined : styles.hidden}>
++        <SingleGamePanel key={`single-${lotteryId}`} lottery={lottery} />
++      </View>
++      <View style={mode === 'closure' ? undefined : styles.hidden}>
++        <ClosurePanel key={`closure-${lotteryId}`} lottery={lottery} />
++      </View>
+ 
+       <FadeInView delay={120}>
+         <OddsCard lottery={lottery} />
+@@ -78,4 +84,5 @@ export default function GenerateScreen() {
+ const styles = StyleSheet.create({
+   section: { gap: 12 },
+   chips: { gap: 8, paddingRight: 8 },
++  hidden: { display: 'none' },
+ });
+diff --git a/src/components/game/BalanceMeter.tsx b/src/components/game/BalanceMeter.tsx
+new file mode 100644
+index 0000000..9642b78
+--- /dev/null
++++ b/src/components/game/BalanceMeter.tsx
+@@ -0,0 +1,72 @@
++import { StyleSheet, View } from 'react-native';
++
++import { AppText } from '../ui/AppText';
++
++import type { ClosureBalance } from '@/core/loteria/types';
++import { colors, radius } from '@/theme';
++
++interface BalanceMeterProps {
++  balance: ClosureBalance;
++}
++
++function level(score: number) {
++  if (score >= 0.999) return { label: 'Equilíbrio ótimo', color: colors.success };
++  if (score >= 0.6) return { label: 'Equilíbrio bom', color: colors.gold };
++  return { label: 'Equilíbrio parcial', color: '#F59A3C' };
++}
++
++function times(count: number): string {
++  return count === 1 ? '1 vez' : `${count} vezes`;
++}
++
++/** Indicador visual do quão uniforme é a frequência das dezenas variáveis. */
++export function BalanceMeter({ balance }: BalanceMeterProps) {
++  const { label, color } = level(balance.score);
++  const percent = Math.round(balance.score * 100);
++  const detail =
++    balance.minCount === balance.maxCount
++      ? `Cada dezena variável aparece ${times(balance.minCount)}.`
++      : `Cada dezena variável aparece entre ${balance.minCount} e ${times(balance.maxCount)}.`;
++
++  return (
++    <View style={styles.root}>
++      <View style={styles.row}>
++        <AppText variant="subtitle" color={color}>
++          {label}
++        </AppText>
++        <AppText variant="caption" color={colors.gray}>
++          {percent}%
++        </AppText>
++      </View>
++      <View
++        accessible
++        accessibilityRole="progressbar"
++        accessibilityLabel={`${label}, ${percent}%`}
++        accessibilityValue={{ min: 0, max: 100, now: percent }}
++        style={styles.track}
++      >
++        <View style={[styles.fill, { width: `${percent}%`, backgroundColor: color }]} />
++      </View>
++      <AppText variant="caption" color={colors.gray}>
++        {detail}
++      </AppText>
++      {!balance.coversAllPool && (
++        <AppText variant="caption" color="#F59A3C">
++          O pool tem mais dezenas do que vagas nos jogos: algumas dezenas ficam de fora.
++        </AppText>
++      )}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { gap: 8 },
++  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
++  track: {
++    height: 8,
++    borderRadius: radius.pill,
++    backgroundColor: colors.navy800,
++    overflow: 'hidden',
++  },
++  fill: { height: '100%', borderRadius: radius.pill },
++});
+diff --git a/src/components/game/ClosurePanel.tsx b/src/components/game/ClosurePanel.tsx
+new file mode 100644
+index 0000000..41b60d0
+--- /dev/null
++++ b/src/components/game/ClosurePanel.tsx
+@@ -0,0 +1,116 @@
++import { useMemo, useState } from 'react';
++import { StyleSheet, View } from 'react-native';
++
++import { ClosureResultCard } from './ClosureResultCard';
++import { NumberSelectionCard } from './NumberSelectionCard';
++import { AppText } from '../ui/AppText';
++import { Button } from '../ui/Button';
++import { Card } from '../ui/Card';
++import { FadeInView } from '../ui/FadeInView';
++import { Stepper } from '../ui/Stepper';
++
++import { CLOSURE_DEFAULTS } from '@/constants/closureDefaults';
++import { MAX_CLOSURE_GAMES, totalNumbers } from '@/core/loteria/configs';
++import { generateClosure } from '@/core/loteria/generators';
++import type { ClosureResult, LotteryConfig } from '@/core/loteria/types';
++import { validateClosureOptions } from '@/core/loteria/validators';
++import { colors } from '@/theme';
++import { EMPTY_SELECTION } from '@/utils/selection';
++
++interface ClosurePanelProps {
++  lottery: LotteryConfig;
++}
++
++interface Generated {
++  result: ClosureResult;
++  fixed: readonly number[];
++}
++
++export function ClosurePanel({ lottery }: ClosurePanelProps) {
++  const defaults = CLOSURE_DEFAULTS[lottery.id];
++  const [selection, setSelection] = useState(EMPTY_SELECTION);
++  const [requestedPool, setRequestedPool] = useState(defaults.poolSize);
++  const [gamesCount, setGamesCount] = useState(defaults.gamesCount);
++  const [generated, setGenerated] = useState<Generated | null>(null);
++  const [generation, setGeneration] = useState(0);
++  const [generationError, setGenerationError] = useState<string | null>(null);
++
++  // As exclusões reduzem o pool máximo; o valor exibido acompanha esse limite.
++  const maxPool = totalNumbers(lottery) - selection.excluded.length;
++  const poolSize = Math.min(requestedPool, maxPool);
++
++  const options = useMemo(
++    () => ({ poolSize, gamesCount, fixed: selection.fixed, excluded: selection.excluded }),
++    [poolSize, gamesCount, selection],
++  );
++  const validation = useMemo(() => validateClosureOptions(lottery, options), [lottery, options]);
++  const errorMessage = !validation.ok ? validation.message : generationError;
++
++  const handleGenerate = () => {
++    if (!validation.ok) return;
++    try {
++      setGenerated({ result: generateClosure(lottery, options), fixed: selection.fixed });
++      setGeneration((value) => value + 1);
++      setGenerationError(null);
++    } catch (error) {
++      setGenerationError(
++        error instanceof Error ? error.message : 'Não foi possível gerar o fechamento.',
++      );
++    }
++  };
++
++  return (
++    <View style={styles.root}>
++      <Card>
++        <AppText variant="subtitle" style={styles.title}>
++          Configuração do fechamento
++        </AppText>
++        <View style={styles.steppers}>
++          <Stepper
++            label="Dezenas no pool"
++            value={poolSize}
++            min={lottery.picksPerGame}
++            max={maxPool}
++            onChange={setRequestedPool}
++          />
++          <Stepper
++            label="Jogos"
++            value={gamesCount}
++            min={1}
++            max={MAX_CLOSURE_GAMES}
++            onChange={setGamesCount}
++          />
++        </View>
++      </Card>
++
++      <View style={styles.generate}>
++        <Button
++          label={generated ? 'Gerar novamente' : 'Gerar fechamento'}
++          icon={generated ? 'refresh' : 'sparkles'}
++          disabled={!validation.ok}
++          onPress={handleGenerate}
++        />
++        {errorMessage && (
++          <AppText variant="caption" color={colors.danger} accessibilityRole="alert">
++            {errorMessage}
++          </AppText>
++        )}
++      </View>
++
++      {generated && (
++        <FadeInView key={generation}>
++          <ClosureResultCard lottery={lottery} result={generated.result} fixed={generated.fixed} />
++        </FadeInView>
++      )}
++
++      <NumberSelectionCard lottery={lottery} selection={selection} onChange={setSelection} />
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { gap: 16 },
++  title: { marginBottom: 14 },
++  steppers: { gap: 14 },
++  generate: { gap: 8 },
++});
+diff --git a/src/components/game/ClosureResultCard.tsx b/src/components/game/ClosureResultCard.tsx
+new file mode 100644
+index 0000000..ea6158d
+--- /dev/null
++++ b/src/components/game/ClosureResultCard.tsx
+@@ -0,0 +1,103 @@
++import { useState } from 'react';
++import { StyleSheet, View } from 'react-native';
++
++import { BalanceMeter } from './BalanceMeter';
++import { FrequencyGrid } from './FrequencyGrid';
++import { GameBalls } from './GameBalls';
++import { ShareActions } from './ShareActions';
++import { AppText } from '../ui/AppText';
++import { Button } from '../ui/Button';
++import { Card } from '../ui/Card';
++
++import type { ClosureResult, LotteryConfig } from '@/core/loteria/types';
++import { formatClosure } from '@/services/sharing';
++import { colors, lotteryAccent } from '@/theme';
++
++const INITIAL_VISIBLE_GAMES = 10;
++
++interface ClosureResultCardProps {
++  lottery: LotteryConfig;
++  result: ClosureResult;
++  fixed: readonly number[];
++}
++
++function ballSize(picks: number): number {
++  if (picks <= 15) return 28;
++  if (picks <= 25) return 26;
++  return 22;
++}
++
++export function ClosureResultCard({ lottery, result, fixed }: ClosureResultCardProps) {
++  const [showAll, setShowAll] = useState(false);
++  const accent = lotteryAccent[lottery.id];
++  const total = result.games.length;
++  const visible = showAll ? result.games : result.games.slice(0, INITIAL_VISIBLE_GAMES);
++
++  return (
++    <View style={styles.root}>
++      <Card borderColor={accent}>
++        <View style={styles.header}>
++          <AppText variant="label" color={accent}>
++            Seu fechamento
++          </AppText>
++          <AppText variant="caption" color={colors.gray}>
++            {total} {total === 1 ? 'jogo' : 'jogos'} · pool de {result.pool.length} dezenas
++          </AppText>
++        </View>
++
++        <View style={styles.games}>
++          {visible.map((game, index) => (
++            <View key={game.join('-')} style={styles.game}>
++              <AppText variant="caption" color={colors.gray}>
++                Jogo {index + 1}
++              </AppText>
++              <GameBalls
++                numbers={game}
++                size={ballSize(lottery.picksPerGame)}
++                tone="accent"
++                accentColor={accent}
++                highlight={fixed}
++                label={`Jogo ${index + 1}`}
++              />
++            </View>
++          ))}
++        </View>
++
++        {total > INITIAL_VISIBLE_GAMES && (
++          <Button
++            label={showAll ? 'Mostrar menos' : `Mostrar todos os ${total} jogos`}
++            variant="ghost"
++            onPress={() => setShowAll((value) => !value)}
++          />
++        )}
++
++        <ShareActions text={formatClosure(lottery, result, fixed)} />
++      </Card>
++
++      <Card>
++        <AppText variant="subtitle" style={styles.title}>
++          Equilíbrio do fechamento
++        </AppText>
++        <BalanceMeter balance={result.balance} />
++        <AppText variant="subtitle" style={styles.titleSpaced}>
++          Frequência de cada dezena
++        </AppText>
++        <FrequencyGrid frequencies={result.frequencies} fixed={fixed} accentColor={accent} />
++        <AppText variant="caption" color={colors.grayDim} style={styles.note}>
++          O fechamento organiza a distribuição das dezenas entre os jogos. Ele não garante premiação
++          nem aumenta a chance de um jogo ser sorteado.
++        </AppText>
++      </Card>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { gap: 16 },
++  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
++  games: { gap: 14 },
++  game: { gap: 6, alignItems: 'center' },
++  title: { marginBottom: 12 },
++  titleSpaced: { marginTop: 20, marginBottom: 12 },
++  note: { marginTop: 16 },
++});
+diff --git a/src/components/game/FrequencyGrid.tsx b/src/components/game/FrequencyGrid.tsx
+new file mode 100644
+index 0000000..405c6a2
+--- /dev/null
++++ b/src/components/game/FrequencyGrid.tsx
+@@ -0,0 +1,46 @@
++import { StyleSheet, View } from 'react-native';
++
++import { AppText } from '../ui/AppText';
++import { Ball } from '../ui/Ball';
++
++import { formatNumber } from '@/core/loteria/configs';
++import type { NumberFrequency } from '@/core/loteria/types';
++import { colors } from '@/theme';
++
++interface FrequencyGridProps {
++  frequencies: readonly NumberFrequency[];
++  fixed: readonly number[];
++  accentColor: string;
++}
++
++/** Quantas vezes cada dezena do pool aparece nos jogos (fixas em dourado). */
++export function FrequencyGrid({ frequencies, fixed, accentColor }: FrequencyGridProps) {
++  return (
++    <View style={styles.grid}>
++      {frequencies.map(({ number, count }) => (
++        <View
++          key={number}
++          accessible
++          accessibilityLabel={`Dezena ${formatNumber(number)}: ${count} ${count === 1 ? 'jogo' : 'jogos'}`}
++          style={styles.item}
++        >
++          <Ball
++            number={number}
++            size={32}
++            tone={fixed.includes(number) ? 'gold' : 'accent'}
++            accentColor={accentColor}
++            decorative
++          />
++          <AppText variant="caption" color={colors.gray}>
++            ×{count}
++          </AppText>
++        </View>
++      ))}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
++  item: { alignItems: 'center', gap: 2, width: 38 },
++});
+diff --git a/src/components/game/GameBalls.tsx b/src/components/game/GameBalls.tsx
+index e9b8a45..1cf0b93 100644
+--- a/src/components/game/GameBalls.tsx
++++ b/src/components/game/GameBalls.tsx
+@@ -1,30 +1,52 @@
+ import { StyleSheet, View } from 'react-native';
+ 
+-import { Ball } from '../ui/Ball';
++import { Ball, type BallTone } from '../ui/Ball';
+ 
+ import { formatNumber } from '@/core/loteria/configs';
+ 
+ interface GameBallsProps {
+   numbers: readonly number[];
++  /** Tamanho da bola; por padrão varia com a quantidade de dezenas. */
++  size?: number;
++  tone?: BallTone;
++  accentColor?: string;
++  /** Dezenas destacadas em dourado (ex.: fixas). */
++  highlight?: readonly number[];
++  /** Prefixo lido por leitores de tela (ex.: "Jogo 1"). */
++  label?: string;
+ }
+ 
+-function ballSize(count: number): number {
++function defaultSize(count: number): number {
+   if (count <= 15) return 44;
+   if (count <= 25) return 40;
+   return 30;
+ }
+ 
+ /** Jogo em bolas numeradas. Para leitores de tela, é lido como uma única lista. */
+-export function GameBalls({ numbers }: GameBallsProps) {
+-  const size = ballSize(numbers.length);
++export function GameBalls({
++  numbers,
++  size = defaultSize(numbers.length),
++  tone = 'gold',
++  accentColor,
++  highlight = [],
++  label,
++}: GameBallsProps) {
++  const spoken = `Dezenas: ${numbers.map(formatNumber).join(', ')}`;
+   return (
+     <View
+       accessible
+-      accessibilityLabel={`Dezenas: ${numbers.map(formatNumber).join(', ')}`}
+-      style={[styles.wrap, { gap: size > 36 ? 10 : 6 }]}
++      accessibilityLabel={label ? `${label}. ${spoken}` : spoken}
++      style={[styles.wrap, { gap: size > 36 ? 10 : size > 26 ? 6 : 4 }]}
+     >
+       {numbers.map((n) => (
+-        <Ball key={n} number={n} size={size} decorative />
++        <Ball
++          key={n}
++          number={n}
++          size={size}
++          tone={highlight.includes(n) ? 'gold' : tone}
++          accentColor={accentColor}
++          decorative
++        />
+       ))}
+     </View>
+   );
+diff --git a/src/components/game/NumberSelectionCard.tsx b/src/components/game/NumberSelectionCard.tsx
+new file mode 100644
+index 0000000..b75a581
+--- /dev/null
++++ b/src/components/game/NumberSelectionCard.tsx
+@@ -0,0 +1,68 @@
++import { useState } from 'react';
++import { StyleSheet, View } from 'react-native';
++
++import { NumberGrid } from './NumberGrid';
++import { AppText } from '../ui/AppText';
++import { Button } from '../ui/Button';
++import { Card } from '../ui/Card';
++import { SegmentedControl } from '../ui/SegmentedControl';
++
++import type { LotteryConfig } from '@/core/loteria/types';
++import { colors } from '@/theme';
++import {
++  EMPTY_SELECTION,
++  toggleNumber,
++  type NumberSelection,
++  type SelectionTool,
++} from '@/utils/selection';
++
++const TOOL_OPTIONS = [
++  { value: 'fixed', label: 'Fixar', icon: 'lock-closed' },
++  { value: 'excluded', label: 'Excluir', icon: 'ban' },
++] as const;
++
++const TOOL_HINT: Record<SelectionTool, string> = {
++  fixed: 'Dezenas fixas sempre entram no jogo. Toque para marcar ou desmarcar.',
++  excluded: 'Dezenas excluídas nunca entram no jogo. Toque para marcar ou desmarcar.',
++};
++
++interface NumberSelectionCardProps {
++  lottery: LotteryConfig;
++  selection: NumberSelection;
++  onChange: (selection: NumberSelection) => void;
++}
++
++/** Escolha de dezenas fixas e excluídas (compartilhada por jogo avulso e fechamento). */
++export function NumberSelectionCard({ lottery, selection, onChange }: NumberSelectionCardProps) {
++  const [tool, setTool] = useState<SelectionTool>('fixed');
++  const hasSelection = selection.fixed.length > 0 || selection.excluded.length > 0;
++
++  return (
++    <Card>
++      <View style={styles.header}>
++        <AppText variant="subtitle">Dezenas fixas e excluídas</AppText>
++        <AppText variant="caption" color={colors.gray}>
++          Fixas: {selection.fixed.length} de {lottery.picksPerGame} · Excluídas:{' '}
++          {selection.excluded.length}
++        </AppText>
++      </View>
++      <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={setTool} />
++      <AppText variant="caption" color={colors.gray} style={styles.hint}>
++        {TOOL_HINT[tool]}
++      </AppText>
++      <NumberGrid
++        lottery={lottery}
++        selection={selection}
++        onToggle={(value) => onChange(toggleNumber(selection, tool, value))}
++      />
++      {hasSelection && (
++        <Button label="Limpar seleção" variant="ghost" onPress={() => onChange(EMPTY_SELECTION)} />
++      )}
++    </Card>
++  );
++}
++
++const styles = StyleSheet.create({
++  header: { gap: 2, marginBottom: 12 },
++  hint: { marginVertical: 10 },
++});
+diff --git a/src/components/game/ShareActions.tsx b/src/components/game/ShareActions.tsx
+new file mode 100644
+index 0000000..d086998
+--- /dev/null
++++ b/src/components/game/ShareActions.tsx
+@@ -0,0 +1,61 @@
++import { StyleSheet, View } from 'react-native';
++
++import { AppText } from '../ui/AppText';
++import { Button } from '../ui/Button';
++
++import { useTransientValue } from '@/hooks/useTransientValue';
++import { copyToClipboard, shareText } from '@/services/sharing';
++import { colors } from '@/theme';
++
++type Feedback = 'copied' | 'copyFailed' | 'shareFailed';
++
++interface ShareActionsProps {
++  /** Texto já formatado do jogo ou do fechamento. */
++  text: string;
++}
++
++export function ShareActions({ text }: ShareActionsProps) {
++  const [feedback, showFeedback] = useTransientValue<Feedback>();
++
++  const handleCopy = async () => {
++    showFeedback((await copyToClipboard(text)) ? 'copied' : 'copyFailed');
++  };
++
++  const handleShare = async () => {
++    if ((await shareText(text)) === 'error') showFeedback('shareFailed');
++  };
++
++  return (
++    <View style={styles.root}>
++      <View style={styles.actions}>
++        <Button
++          label={feedback === 'copied' ? 'Copiado!' : 'Copiar'}
++          icon={feedback === 'copied' ? 'checkmark' : 'copy-outline'}
++          variant="secondary"
++          style={styles.action}
++          onPress={handleCopy}
++        />
++        <Button
++          label="Compartilhar"
++          icon="share-social-outline"
++          variant="secondary"
++          style={styles.action}
++          onPress={handleShare}
++        />
++      </View>
++      {(feedback === 'copyFailed' || feedback === 'shareFailed') && (
++        <AppText variant="caption" color={colors.danger} accessibilityRole="alert">
++          {feedback === 'copyFailed'
++            ? 'Não foi possível copiar o jogo.'
++            : 'Não foi possível compartilhar o jogo.'}
++        </AppText>
++      )}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { gap: 8, marginTop: 16 },
++  actions: { flexDirection: 'row', gap: 10 },
++  action: { flex: 1 },
++});
+diff --git a/src/components/game/SingleGamePanel.tsx b/src/components/game/SingleGamePanel.tsx
+index f231f95..bafa330 100644
+--- a/src/components/game/SingleGamePanel.tsx
++++ b/src/components/game/SingleGamePanel.tsx
+@@ -2,32 +2,19 @@ import { useMemo, useState } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ 
+ import { GameBalls } from './GameBalls';
+-import { NumberGrid } from './NumberGrid';
++import { NumberSelectionCard } from './NumberSelectionCard';
++import { ShareActions } from './ShareActions';
+ import { AppText } from '../ui/AppText';
+ import { Button } from '../ui/Button';
+ import { Card } from '../ui/Card';
+ import { FadeInView } from '../ui/FadeInView';
+-import { SegmentedControl } from '../ui/SegmentedControl';
+ 
+ import { generateSingleGame } from '@/core/loteria/generators';
+ import type { LotteryConfig } from '@/core/loteria/types';
+ import { validateSingleGameOptions } from '@/core/loteria/validators';
+-import { useTransientValue } from '@/hooks/useTransientValue';
+-import { copyToClipboard, formatSingleGame, shareText } from '@/services/sharing';
++import { formatSingleGame } from '@/services/sharing';
+ import { colors, lotteryAccent } from '@/theme';
+-import { EMPTY_SELECTION, toggleNumber, type SelectionTool } from '@/utils/selection';
+-
+-const TOOL_OPTIONS = [
+-  { value: 'fixed', label: 'Fixar', icon: 'lock-closed' },
+-  { value: 'excluded', label: 'Excluir', icon: 'ban' },
+-] as const;
+-
+-const TOOL_HINT: Record<SelectionTool, string> = {
+-  fixed: 'Dezenas fixas sempre entram no jogo. Toque para marcar ou desmarcar.',
+-  excluded: 'Dezenas excluídas nunca entram no jogo. Toque para marcar ou desmarcar.',
+-};
+-
+-type Feedback = 'copied' | 'copyFailed' | 'shareFailed';
++import { EMPTY_SELECTION } from '@/utils/selection';
+ 
+ interface SingleGamePanelProps {
+   lottery: LotteryConfig;
+@@ -35,11 +22,9 @@ interface SingleGamePanelProps {
+ 
+ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
+   const [selection, setSelection] = useState(EMPTY_SELECTION);
+-  const [tool, setTool] = useState<SelectionTool>('fixed');
+   const [game, setGame] = useState<number[] | null>(null);
+   const [generation, setGeneration] = useState(0);
+   const [generationError, setGenerationError] = useState<string | null>(null);
+-  const [feedback, showFeedback] = useTransientValue<Feedback>();
+ 
+   const accent = lotteryAccent[lottery.id];
+   const validation = useMemo(
+@@ -47,7 +32,6 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
+     [lottery, selection],
+   );
+   const errorMessage = !validation.ok ? validation.message : generationError;
+-  const hasSelection = selection.fixed.length > 0 || selection.excluded.length > 0;
+ 
+   const handleGenerate = () => {
+     if (!validation.ok) return;
+@@ -60,18 +44,6 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
+     }
+   };
+ 
+-  const handleCopy = async () => {
+-    if (!game) return;
+-    const ok = await copyToClipboard(formatSingleGame(lottery, game));
+-    showFeedback(ok ? 'copied' : 'copyFailed');
+-  };
+-
+-  const handleShare = async () => {
+-    if (!game) return;
+-    const outcome = await shareText(formatSingleGame(lottery, game));
+-    if (outcome === 'error') showFeedback('shareFailed');
+-  };
+-
+   return (
+     <View style={styles.root}>
+       <View style={styles.generate}>
+@@ -100,58 +72,12 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
+               </AppText>
+             </View>
+             <GameBalls numbers={game} />
+-            <View style={styles.actions}>
+-              <Button
+-                label={feedback === 'copied' ? 'Copiado!' : 'Copiar'}
+-                icon={feedback === 'copied' ? 'checkmark' : 'copy-outline'}
+-                variant="secondary"
+-                style={styles.action}
+-                onPress={handleCopy}
+-              />
+-              <Button
+-                label="Compartilhar"
+-                icon="share-social-outline"
+-                variant="secondary"
+-                style={styles.action}
+-                onPress={handleShare}
+-              />
+-            </View>
+-            {(feedback === 'copyFailed' || feedback === 'shareFailed') && (
+-              <AppText variant="caption" color={colors.danger} accessibilityRole="alert">
+-                {feedback === 'copyFailed'
+-                  ? 'Não foi possível copiar o jogo.'
+-                  : 'Não foi possível compartilhar o jogo.'}
+-              </AppText>
+-            )}
++            <ShareActions text={formatSingleGame(lottery, game)} />
+           </Card>
+         </FadeInView>
+       )}
+ 
+-      <Card>
+-        <View style={styles.optionsHeader}>
+-          <AppText variant="subtitle">Dezenas fixas e excluídas</AppText>
+-          <AppText variant="caption" color={colors.gray}>
+-            Fixas: {selection.fixed.length} de {lottery.picksPerGame} · Excluídas:{' '}
+-            {selection.excluded.length}
+-          </AppText>
+-        </View>
+-        <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={setTool} />
+-        <AppText variant="caption" color={colors.gray} style={styles.hint}>
+-          {TOOL_HINT[tool]}
+-        </AppText>
+-        <NumberGrid
+-          lottery={lottery}
+-          selection={selection}
+-          onToggle={(value) => setSelection((current) => toggleNumber(current, tool, value))}
+-        />
+-        {hasSelection && (
+-          <Button
+-            label="Limpar seleção"
+-            variant="ghost"
+-            onPress={() => setSelection(EMPTY_SELECTION)}
+-          />
+-        )}
+-      </Card>
++      <NumberSelectionCard lottery={lottery} selection={selection} onChange={setSelection} />
+     </View>
+   );
+ }
+@@ -160,8 +86,4 @@ const styles = StyleSheet.create({
+   root: { gap: 16 },
+   generate: { gap: 8 },
+   resultHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
+-  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+-  action: { flex: 1 },
+-  optionsHeader: { gap: 2, marginBottom: 12 },
+-  hint: { marginVertical: 10 },
+ });
+diff --git a/src/components/game/__tests__/ClosurePanel.test.tsx b/src/components/game/__tests__/ClosurePanel.test.tsx
+new file mode 100644
+index 0000000..c3e3b88
+--- /dev/null
++++ b/src/components/game/__tests__/ClosurePanel.test.tsx
+@@ -0,0 +1,133 @@
++import { act, fireEvent, render, screen } from '@testing-library/react-native';
++import * as Clipboard from 'expo-clipboard';
++
++import { ClosurePanel } from '../ClosurePanel';
++
++import { LOTTERIES } from '@/core/loteria/configs';
++
++const press = (label: string | RegExp) => fireEvent.press(screen.getByLabelText(label));
++const pressTimes = (label: string, times: number) => {
++  for (let i = 0; i < times; i++) press(label);
++};
++
++function gameNumbers(index: number): number[] {
++  const node = screen.getByLabelText(new RegExp(`^Jogo ${index}\\. Dezenas: `));
++  return (node.props.accessibilityLabel as string).split('Dezenas: ')[1].split(', ').map(Number);
++}
++
++describe('ClosurePanel', () => {
++  afterEach(() => jest.restoreAllMocks());
++
++  it('começa com os exemplos da spec e gera o fechamento da Lotofácil', () => {
++    render(<ClosurePanel lottery={LOTTERIES.lotofacil} />);
++    expect(screen.getByLabelText('Dezenas no pool: 18')).toBeTruthy();
++    expect(screen.getByLabelText('Jogos: 5')).toBeTruthy();
++    expect(screen.queryByText('Seu fechamento')).toBeNull();
++
++    press('Gerar fechamento');
++    expect(screen.getByText('Seu fechamento')).toBeTruthy();
++    expect(screen.getByText('5 jogos · pool de 18 dezenas')).toBeTruthy();
++    const keys = new Set<string>();
++    for (let i = 1; i <= 5; i++) {
++      const game = gameNumbers(i);
++      expect(game).toHaveLength(15);
++      keys.add(game.join(','));
++    }
++    expect(keys.size).toBe(5);
++    expect(screen.getByText('Equilíbrio ótimo')).toBeTruthy();
++    expect(screen.getByLabelText('Gerar novamente')).toBeTruthy();
++  });
++
++  it('Mega-Sena 10/5: cada dezena aparece 3 vezes e a frequência é exibida', () => {
++    render(<ClosurePanel lottery={LOTTERIES.megasena} />);
++    press('Gerar fechamento');
++    expect(screen.getByText('Cada dezena variável aparece 3 vezes.')).toBeTruthy();
++    expect(screen.getAllByLabelText(/^Dezena \d\d: 3 jogos$/)).toHaveLength(10);
++    expect(screen.getByLabelText('Equilíbrio ótimo, 100%')).toBeTruthy();
++  });
++
++  it('respeita fixas e excluídas e mostra as fixas nos jogos', () => {
++    render(<ClosurePanel lottery={LOTTERIES.megasena} />);
++    press('Dezena 07, livre');
++    press('Excluir');
++    press('Dezena 60, livre');
++    press('Gerar fechamento');
++    for (let i = 1; i <= 5; i++) {
++      const game = gameNumbers(i);
++      expect(game).toContain(7);
++      expect(game).not.toContain(60);
++    }
++    expect(screen.getByLabelText('Dezena 07: 5 jogos')).toBeTruthy();
++    expect(screen.queryByLabelText(/^Dezena 60: /)).toBeNull();
++  });
++
++  it('ajusta o pool e a quantidade de jogos', () => {
++    render(<ClosurePanel lottery={LOTTERIES.quina} />);
++    pressTimes('Aumentar dezenas no pool', 2);
++    pressTimes('Diminuir jogos', 2);
++    press('Gerar fechamento');
++    expect(screen.getByText('3 jogos · pool de 10 dezenas')).toBeTruthy();
++  });
++
++  it('bloqueia configuração impossível e explica o motivo', () => {
++    render(<ClosurePanel lottery={LOTTERIES.megasena} />);
++    pressTimes('Diminuir dezenas no pool', 4); // pool 6 => só 1 combinação
++    expect(screen.getByText(/só existe 1 combinação diferente/)).toBeTruthy();
++    expect(screen.getByLabelText('Gerar fechamento')).toBeDisabled();
++    pressTimes('Diminuir jogos', 4);
++    expect(screen.queryByText(/só existe 1 combinação/)).toBeNull();
++    expect(screen.getByLabelText('Gerar fechamento')).toBeEnabled();
++  });
++
++  it('exclusões reduzem o limite do pool', () => {
++    render(<ClosurePanel lottery={LOTTERIES.lotofacil} />);
++    press('Excluir');
++    for (let n = 1; n <= 10; n++) press(`Dezena ${String(n).padStart(2, '0')}, livre`);
++    // 25 - 10 excluídas = 15 disponíveis: o pool exibido cai de 18 para 15
++    expect(screen.getByLabelText('Dezenas no pool: 15')).toBeTruthy();
++    expect(screen.getByLabelText('Aumentar dezenas no pool')).toBeDisabled();
++    pressTimes('Diminuir jogos', 4); // só existe 1 combinação com pool 15
++    press('Gerar fechamento');
++    expect(screen.getByText('1 jogo · pool de 15 dezenas')).toBeTruthy();
++  });
++
++  it('avisa quando o pool não cabe nos jogos', () => {
++    render(<ClosurePanel lottery={LOTTERIES.lotofacil} />);
++    pressTimes('Aumentar dezenas no pool', 7); // pool 25 com 5 jogos de 15 = 75 vagas, cabe
++    pressTimes('Diminuir jogos', 4); // 1 jogo de 15 para pool 25: não cobre
++    press('Gerar fechamento');
++    expect(screen.getByText(/algumas dezenas ficam de fora/)).toBeTruthy();
++  });
++
++  it('mostra só 10 jogos por vez e expande sob demanda', () => {
++    render(<ClosurePanel lottery={LOTTERIES.lotofacil} />);
++    pressTimes('Aumentar jogos', 7); // 12 jogos
++    press('Gerar fechamento');
++    expect(screen.queryByLabelText(/^Jogo 11\./)).toBeNull();
++    press('Mostrar todos os 12 jogos');
++    expect(screen.getByLabelText(/^Jogo 12\./)).toBeTruthy();
++    press('Mostrar menos');
++    expect(screen.queryByLabelText(/^Jogo 11\./)).toBeNull();
++  });
++
++  it('copia o fechamento completo', async () => {
++    render(<ClosurePanel lottery={LOTTERIES.megasena} />);
++    press('Gerar fechamento');
++    await act(async () => {
++      fireEvent.press(screen.getByLabelText('Copiar'));
++    });
++    const text = (Clipboard.setStringAsync as jest.Mock).mock.calls.at(-1)[0] as string;
++    expect(text).toContain('Mega-Sena — Fechamento');
++    expect(text).toContain('Pool de 10 dezenas · 5 jogos');
++    expect(text).toContain('Jogo 05:');
++    expect(screen.getByLabelText('Copiado!')).toBeTruthy();
++  });
++
++  it('funciona na Lotomania (pool 60, jogos de 50 dezenas)', () => {
++    render(<ClosurePanel lottery={LOTTERIES.lotomania} />);
++    expect(screen.getByLabelText('Dezenas no pool: 60')).toBeTruthy();
++    press('Gerar fechamento');
++    expect(gameNumbers(1)).toHaveLength(50);
++    expect(screen.getByText('5 jogos · pool de 60 dezenas')).toBeTruthy();
++  });
++});
+diff --git a/src/components/game/index.ts b/src/components/game/index.ts
+index 199eefe..e9684e1 100644
+--- a/src/components/game/index.ts
++++ b/src/components/game/index.ts
+@@ -1,3 +1,4 @@
++export { ClosurePanel } from './ClosurePanel';
+ export { GameBalls } from './GameBalls';
+ export { NumberGrid } from './NumberGrid';
+ export { SingleGamePanel } from './SingleGamePanel';
+diff --git a/src/components/ui/Stepper.tsx b/src/components/ui/Stepper.tsx
+new file mode 100644
+index 0000000..42c63d3
+--- /dev/null
++++ b/src/components/ui/Stepper.tsx
+@@ -0,0 +1,101 @@
++import { Ionicons } from '@expo/vector-icons';
++import { useEffect, useRef } from 'react';
++import { Pressable, StyleSheet, View } from 'react-native';
++
++import { AppText } from './AppText';
++
++import { useHoldRepeat } from '@/hooks/useHoldRepeat';
++import { colors, radius } from '@/theme';
++
++interface StepperProps {
++  label: string;
++  value: number;
++  min: number;
++  max: number;
++  onChange: (value: number) => void;
++}
++
++interface StepButtonProps {
++  icon: 'remove' | 'add';
++  label: string;
++  disabled: boolean;
++  onStep: () => void;
++}
++
++function StepButton({ icon, label, disabled, onStep }: StepButtonProps) {
++  const hold = useHoldRepeat(onStep);
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={label}
++      accessibilityState={{ disabled }}
++      disabled={disabled}
++      hitSlop={6}
++      delayLongPress={350}
++      onPress={onStep}
++      onLongPress={hold.onLongPress}
++      onPressOut={hold.onPressOut}
++      style={[styles.button, disabled && styles.disabled]}
++    >
++      <Ionicons name={icon} size={22} color={colors.gold} />
++    </Pressable>
++  );
++}
++
++/** Contador com − e +; segurar o botão repete a ação. */
++export function Stepper({ label, value, min, max, onChange }: StepperProps) {
++  // O valor corrente fica numa ref para que passos repetidos em sequência não usem um valor antigo.
++  const current = useRef(value);
++  useEffect(() => {
++    current.current = value;
++  }, [value]);
++
++  const step = (delta: number) => {
++    const next = Math.min(max, Math.max(min, current.current + delta));
++    current.current = next;
++    onChange(next);
++  };
++
++  return (
++    <View style={styles.row}>
++      <AppText variant="subtitle" style={styles.label}>
++        {label}
++      </AppText>
++      <View style={styles.controls}>
++        <StepButton
++          icon="remove"
++          label={`Diminuir ${label.toLowerCase()}`}
++          disabled={value <= min}
++          onStep={() => step(-1)}
++        />
++        <AppText variant="title" style={styles.value} accessibilityLabel={`${label}: ${value}`}>
++          {value}
++        </AppText>
++        <StepButton
++          icon="add"
++          label={`Aumentar ${label.toLowerCase()}`}
++          disabled={value >= max}
++          onStep={() => step(1)}
++        />
++      </View>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  label: { flex: 1 },
++  controls: { flexDirection: 'row', alignItems: 'center', gap: 14 },
++  button: {
++    width: 44,
++    height: 44,
++    borderRadius: radius.md,
++    backgroundColor: colors.navy700,
++    borderWidth: 1,
++    borderColor: colors.borderStrong,
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  disabled: { opacity: 0.35 },
++  value: { minWidth: 44, textAlign: 'center' },
++});
+diff --git a/src/components/ui/__tests__/Stepper.test.tsx b/src/components/ui/__tests__/Stepper.test.tsx
+new file mode 100644
+index 0000000..7c6800c
+--- /dev/null
++++ b/src/components/ui/__tests__/Stepper.test.tsx
+@@ -0,0 +1,57 @@
++import { act, fireEvent, render, screen } from '@testing-library/react-native';
++import { useState } from 'react';
++
++import { Stepper } from '../Stepper';
++
++function Harness({
++  initial = 5,
++  min = 1,
++  max = 9,
++}: {
++  initial?: number;
++  min?: number;
++  max?: number;
++}) {
++  const [value, setValue] = useState(initial);
++  return <Stepper label="Jogos" value={value} min={min} max={max} onChange={setValue} />;
++}
++
++describe('Stepper', () => {
++  it('aumenta e diminui com toques simples', () => {
++    render(<Harness />);
++    fireEvent.press(screen.getByLabelText('Aumentar jogos'));
++    expect(screen.getByLabelText('Jogos: 6')).toBeTruthy();
++    fireEvent.press(screen.getByLabelText('Diminuir jogos'));
++    fireEvent.press(screen.getByLabelText('Diminuir jogos'));
++    expect(screen.getByLabelText('Jogos: 4')).toBeTruthy();
++  });
++
++  it('desabilita os botões nos limites', () => {
++    render(<Harness initial={9} />);
++    expect(screen.getByLabelText('Aumentar jogos')).toBeDisabled();
++    expect(screen.getByLabelText('Diminuir jogos')).toBeEnabled();
++  });
++
++  it('repete enquanto o botão é mantido e para ao soltar, sem passar do limite', () => {
++    jest.useFakeTimers();
++    render(<Harness initial={1} max={6} />);
++    const plus = screen.getByLabelText('Aumentar jogos');
++    fireEvent(plus, 'longPress');
++    act(() => {
++      jest.advanceTimersByTime(190);
++    });
++    expect(screen.getByLabelText('Jogos: 4')).toBeTruthy(); // 1 + passo imediato + 2 repetições
++    fireEvent(plus, 'pressOut');
++    act(() => {
++      jest.advanceTimersByTime(1000);
++    });
++    expect(screen.getByLabelText('Jogos: 4')).toBeTruthy();
++
++    fireEvent(screen.getByLabelText('Aumentar jogos'), 'longPress');
++    act(() => {
++      jest.advanceTimersByTime(1000);
++    });
++    expect(screen.getByLabelText('Jogos: 6')).toBeTruthy();
++    jest.useRealTimers();
++  });
++});
+diff --git a/src/components/ui/index.ts b/src/components/ui/index.ts
+index a0e7045..8f1fef2 100644
+--- a/src/components/ui/index.ts
++++ b/src/components/ui/index.ts
+@@ -7,3 +7,4 @@ export { FadeInView } from './FadeInView';
+ export { Screen } from './Screen';
+ export { SectionHeader } from './SectionHeader';
+ export { SegmentedControl } from './SegmentedControl';
++export { Stepper } from './Stepper';
+diff --git a/src/constants/closureDefaults.ts b/src/constants/closureDefaults.ts
+new file mode 100644
+index 0000000..2c0ebae
+--- /dev/null
++++ b/src/constants/closureDefaults.ts
+@@ -0,0 +1,11 @@
++import type { LotteryId } from '@/core/loteria/types';
++
++/** Ponto de partida do fechamento em cada modalidade (exemplos da spec). */
++export const CLOSURE_DEFAULTS: Readonly<
++  Record<LotteryId, { poolSize: number; gamesCount: number }>
++> = {
++  lotofacil: { poolSize: 18, gamesCount: 5 },
++  megasena: { poolSize: 10, gamesCount: 5 },
++  quina: { poolSize: 8, gamesCount: 5 },
++  lotomania: { poolSize: 60, gamesCount: 5 },
++};
+diff --git a/src/core/loteria/validators/index.ts b/src/core/loteria/validators/index.ts
+index 4f09f69..1d1b97f 100644
+--- a/src/core/loteria/validators/index.ts
++++ b/src/core/loteria/validators/index.ts
+@@ -118,7 +118,7 @@ export function validateClosureOptions(
+   if (gamesCount > possible) {
+     return fail(
+       'TOO_MANY_GAMES',
+-      `Com esse pool só existem ${possible} combinações diferentes. Reduza os jogos ou aumente o pool.`,
++      `Com esse pool ${possible === 1 ? 'só existe 1 combinação diferente' : `só existem ${possible} combinações diferentes`}. Reduza os jogos ou aumente o pool.`,
+     );
+   }
+   return OK;
+diff --git a/src/hooks/useHoldRepeat.ts b/src/hooks/useHoldRepeat.ts
+new file mode 100644
+index 0000000..e4a57ee
+--- /dev/null
++++ b/src/hooks/useHoldRepeat.ts
+@@ -0,0 +1,29 @@
++import { useCallback, useEffect, useRef } from 'react';
++
++/**
++ * Repete `action` enquanto o botão é mantido pressionado.
++ * Use `onLongPress` para iniciar e `onPressOut` para parar; o toque simples fica com `onPress`.
++ */
++export function useHoldRepeat(action: () => void, intervalMs = 90) {
++  const latest = useRef(action);
++  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
++
++  useEffect(() => {
++    latest.current = action;
++  });
++
++  const stop = useCallback(() => {
++    if (timer.current) clearInterval(timer.current);
++    timer.current = undefined;
++  }, []);
++
++  const start = useCallback(() => {
++    stop();
++    latest.current();
++    timer.current = setInterval(() => latest.current(), intervalMs);
++  }, [intervalMs, stop]);
++
++  useEffect(() => stop, [stop]);
++
++  return { onLongPress: start, onPressOut: stop };
++}
+diff --git a/src/services/sharing/__tests__/sharing.test.ts b/src/services/sharing/__tests__/sharing.test.ts
+index 45c5e43..b57e7f5 100644
+--- a/src/services/sharing/__tests__/sharing.test.ts
++++ b/src/services/sharing/__tests__/sharing.test.ts
+@@ -1,7 +1,7 @@
+ import * as Clipboard from 'expo-clipboard';
+ import { Share } from 'react-native';
+ 
+-import { copyToClipboard, formatSingleGame, shareText } from '..';
++import { copyToClipboard, formatClosure, formatSingleGame, shareText } from '..';
+ 
+ import { LOTTERIES } from '@/core/loteria/configs';
+ 
+@@ -47,3 +47,52 @@ describe('copyToClipboard / shareText', () => {
+     await expect(shareText('t')).resolves.toBe('error');
+   });
+ });
++
++describe('formatClosure', () => {
++  const result = {
++    pool: [1, 2, 3, 4, 5, 6, 7],
++    games: [
++      [1, 2, 3, 4, 5, 6],
++      [1, 2, 3, 4, 5, 7],
++    ],
++    frequencies: [],
++    balance: {
++      minCount: 1,
++      maxCount: 2,
++      spread: 1,
++      idealSpread: 1,
++      isOptimal: true,
++      score: 1,
++      coversAllPool: true,
++    },
++  };
++
++  it('lista pool, fixas e todos os jogos numerados', () => {
++    expect(formatClosure(LOTTERIES.megasena, result, [1])).toBe(
++      [
++        'Número Fácil Loteria',
++        'Mega-Sena — Fechamento',
++        'Pool de 7 dezenas · 2 jogos',
++        'Fixas: 01',
++        '',
++        'Jogo 01: 01 02 03 04 05 06',
++        '',
++        'Jogo 02: 01 02 03 04 05 07',
++        '',
++        'Jogue com responsabilidade.',
++      ].join('\n'),
++    );
++  });
++
++  it('omite a linha de fixas quando não há e quebra jogos longos (Lotomania)', () => {
++    const long = {
++      ...result,
++      pool: Array.from({ length: 60 }, (_, i) => i),
++      games: [Array.from({ length: 50 }, (_, i) => i)],
++    };
++    const text = formatClosure(LOTTERIES.lotomania, long);
++    expect(text).not.toContain('Fixas:');
++    expect(text).toContain('Pool de 60 dezenas · 1 jogo\n');
++    expect(text).toContain('Jogo 01:\n00 01 02 03 04 05 06 07 08 09\n10 11');
++  });
++});
+diff --git a/src/services/sharing/formatGame.ts b/src/services/sharing/formatGame.ts
+index ef1c88b..0558caf 100644
+--- a/src/services/sharing/formatGame.ts
++++ b/src/services/sharing/formatGame.ts
+@@ -1,5 +1,5 @@
+ import { formatNumber } from '@/core/loteria/configs';
+-import type { LotteryConfig } from '@/core/loteria/types';
++import type { ClosureResult, LotteryConfig } from '@/core/loteria/types';
+ 
+ export const APP_NAME = 'Número Fácil Loteria';
+ 
+@@ -16,3 +16,32 @@ export function formatSingleGame(config: LotteryConfig, game: readonly number[])
+     numbers.length > 20 ? chunk(numbers, 10).map((row) => row.join(' ')) : [numbers.join(' ')];
+   return [APP_NAME, `${config.name} — Jogo avulso`, '', ...lines].join('\n');
+ }
++
++function numberLines(numbers: readonly string[]): string[] {
++  return numbers.length > 20 ? chunk(numbers, 10).map((row) => row.join(' ')) : [numbers.join(' ')];
++}
++
++/** Texto do fechamento completo: pool, dezenas fixas (se houver) e todos os jogos. */
++export function formatClosure(
++  config: LotteryConfig,
++  result: ClosureResult,
++  fixed: readonly number[] = [],
++): string {
++  const lines = [
++    APP_NAME,
++    `${config.name} — Fechamento`,
++    `Pool de ${result.pool.length} dezenas · ${result.games.length} ${result.games.length === 1 ? 'jogo' : 'jogos'}`,
++  ];
++  if (fixed.length > 0) lines.push(`Fixas: ${fixed.map(formatNumber).join(' ')}`);
++
++  result.games.forEach((game, index) => {
++    const title = `Jogo ${String(index + 1).padStart(2, '0')}`;
++    const numbers = numberLines(game.map(formatNumber));
++    lines.push('');
++    if (numbers.length === 1) lines.push(`${title}: ${numbers[0]}`);
++    else lines.push(`${title}:`, ...numbers);
++  });
++
++  lines.push('', 'Jogue com responsabilidade.');
++  return lines.join('\n');
++}
+diff --git a/src/services/sharing/index.ts b/src/services/sharing/index.ts
+index ca2e161..f17fbf9 100644
+--- a/src/services/sharing/index.ts
++++ b/src/services/sharing/index.ts
+@@ -1,7 +1,7 @@
+ import * as Clipboard from 'expo-clipboard';
+ import { Share } from 'react-native';
+ 
+-export { APP_NAME, formatSingleGame } from './formatGame';
++export { APP_NAME, formatClosure, formatSingleGame } from './formatGame';
+ 
+ export type ShareOutcome = 'shared' | 'dismissed' | 'error';
+ 
