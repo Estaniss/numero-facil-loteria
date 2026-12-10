@@ -33,3 +33,31 @@ jest.mock('@/hooks/useSetProbabilities', () => ({
     retry: jest.fn(),
   }),
 }));
+
+// SDK de anúncios: sem módulo nativo nos testes. Cada suíte que precisa de comportamento próprio
+// usa um AdsGateway falso; aqui só garantimos que importar a biblioteca não quebre.
+jest.mock('react-native-google-mobile-ads', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const fakeAd = () => ({
+    loaded: false,
+    load: jest.fn(),
+    show: jest.fn(() => Promise.resolve()),
+    addAdEventListener: jest.fn(() => () => undefined),
+  });
+  return {
+    __esModule: true,
+    default: () => ({ initialize: jest.fn(() => Promise.resolve([])) }),
+    BannerAd: (props) => React.createElement(View, { testID: 'banner-ad', ...props }),
+    BannerAdSize: { ANCHORED_ADAPTIVE_BANNER: 'ANCHORED_ADAPTIVE_BANNER' },
+    TestIds: {
+      BANNER: 'test-banner',
+      INTERSTITIAL: 'test-interstitial',
+      REWARDED: 'test-rewarded',
+    },
+    AdEventType: { LOADED: 'loaded', ERROR: 'error', CLOSED: 'closed' },
+    RewardedAdEventType: { LOADED: 'rewarded_loaded', EARNED_REWARD: 'rewarded_earned_reward' },
+    InterstitialAd: { createForAdRequest: jest.fn(fakeAd) },
+    RewardedAd: { createForAdRequest: jest.fn(fakeAd) },
+  };
+});

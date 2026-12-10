@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { AdsProvider } from '@/contexts/AdsContext';
 import { HistoryProvider } from '@/contexts/HistoryContext';
 import { colors } from '@/theme';
 
@@ -34,10 +35,12 @@ export default function RootLayout() {
 
   return (
     <HistoryProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.navy900 } }}
-      />
+      <AdsProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.navy900 } }}
+        />
+      </AdsProvider>
     </HistoryProvider>
   );
 }

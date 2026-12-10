@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { AdTabBar } from '@/components/ads';
 import { colors, fonts } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -21,6 +22,7 @@ function tabIcon(focused: IconName, idle: IconName) {
 export default function TabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <AdTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.gold,
