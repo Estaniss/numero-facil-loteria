@@ -13,3 +13,11 @@ export function formatOneIn(value: number): string {
 export function formatHits(hits: number): string {
   return hits === 1 ? '1 acerto' : `${hits} acertos`;
 }
+
+/** "2026-12-09T17:35:00Z" -> "09/12/2026 · 14:35" (horário local, sem depender de Intl). */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()} · ${two(date.getHours())}:${two(date.getMinutes())}`;
+}

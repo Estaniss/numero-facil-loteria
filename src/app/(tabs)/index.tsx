@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
+import { HistoryCard } from '@/components/history';
 import { LotteryCard } from '@/components/lottery';
 import {
   AppText,
@@ -12,11 +13,15 @@ import {
   Screen,
   SectionHeader,
 } from '@/components/ui';
+import { useHistory } from '@/contexts/HistoryContext';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
 import { colors, radius, shadow } from '@/theme';
-import { goToGenerate } from '@/utils/navigation';
+import { goToGenerate, goToMyGames, openSavedGame } from '@/utils/navigation';
 
 export default function HomeScreen() {
+  const { entries } = useHistory();
+  const recent = entries.slice(0, 3);
+
   return (
     <Screen>
       <FadeInView>
@@ -86,13 +91,24 @@ export default function HomeScreen() {
 
       <FadeInView delay={320} style={styles.section}>
         <SectionHeader title="Últimos jogos salvos" />
-        <Card>
-          <EmptyState
-            icon="albums-outline"
-            title="Nenhum jogo salvo ainda"
-            description="Os jogos que você gerar aparecem aqui."
-          />
-        </Card>
+        {recent.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon="albums-outline"
+              title="Nenhum jogo salvo ainda"
+              description="Os jogos que você gerar aparecem aqui."
+            />
+          </Card>
+        ) : (
+          <>
+            {recent.map((entry) => (
+              <HistoryCard key={entry.id} entry={entry} onPress={() => openSavedGame(entry.id)} />
+            ))}
+            {entries.length > recent.length && (
+              <Button label="Ver todos os jogos" variant="ghost" onPress={goToMyGames} />
+            )}
+          </>
+        )}
       </FadeInView>
     </Screen>
   );

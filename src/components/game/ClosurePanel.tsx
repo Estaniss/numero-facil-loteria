@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ClosureResultCard } from './ClosureResultCard';
 import { NumberSelectionCard } from './NumberSelectionCard';
+import { SavedNotice } from './SavedNotice';
 import { AppText } from '../ui/AppText';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -10,6 +11,7 @@ import { FadeInView } from '../ui/FadeInView';
 import { Stepper } from '../ui/Stepper';
 
 import { CLOSURE_DEFAULTS } from '@/constants/closureDefaults';
+import { useHistory } from '@/contexts/HistoryContext';
 import { MAX_CLOSURE_GAMES, totalNumbers } from '@/core/loteria/configs';
 import { generateClosure } from '@/core/loteria/generators';
 import type { ClosureResult, LotteryConfig } from '@/core/loteria/types';
@@ -27,6 +29,7 @@ interface Generated {
 }
 
 export function ClosurePanel({ lottery }: ClosurePanelProps) {
+  const { save } = useHistory();
   const defaults = CLOSURE_DEFAULTS[lottery.id];
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [requestedPool, setRequestedPool] = useState(defaults.poolSize);
@@ -49,7 +52,9 @@ export function ClosurePanel({ lottery }: ClosurePanelProps) {
   const handleGenerate = () => {
     if (!validation.ok) return;
     try {
-      setGenerated({ result: generateClosure(lottery, options), fixed: selection.fixed });
+      const result = generateClosure(lottery, options);
+      setGenerated({ result, fixed: selection.fixed });
+      save({ mode: 'closure', lottery: lottery.id, result, fixed: selection.fixed });
       setGeneration((value) => value + 1);
       setGenerationError(null);
     } catch (error) {
@@ -100,6 +105,7 @@ export function ClosurePanel({ lottery }: ClosurePanelProps) {
       {generated && (
         <FadeInView key={generation}>
           <ClosureResultCard lottery={lottery} result={generated.result} fixed={generated.fixed} />
+          <SavedNotice />
         </FadeInView>
       )}
 

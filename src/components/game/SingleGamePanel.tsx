@@ -3,12 +3,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { GameBalls } from './GameBalls';
 import { NumberSelectionCard } from './NumberSelectionCard';
+import { SavedNotice } from './SavedNotice';
 import { ShareActions } from './ShareActions';
 import { AppText } from '../ui/AppText';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FadeInView } from '../ui/FadeInView';
 
+import { useHistory } from '@/contexts/HistoryContext';
 import { generateSingleGame } from '@/core/loteria/generators';
 import type { LotteryConfig } from '@/core/loteria/types';
 import { validateSingleGameOptions } from '@/core/loteria/validators';
@@ -26,6 +28,7 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
   const [generation, setGeneration] = useState(0);
   const [generationError, setGenerationError] = useState<string | null>(null);
 
+  const { save } = useHistory();
   const accent = lotteryAccent[lottery.id];
   const validation = useMemo(
     () => validateSingleGameOptions(lottery, selection),
@@ -36,7 +39,9 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
   const handleGenerate = () => {
     if (!validation.ok) return;
     try {
-      setGame(generateSingleGame(lottery, selection));
+      const generated = generateSingleGame(lottery, selection);
+      setGame(generated);
+      save({ mode: 'single', lottery: lottery.id, game: generated });
       setGeneration((value) => value + 1);
       setGenerationError(null);
     } catch (error) {
@@ -73,6 +78,7 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
             </View>
             <GameBalls numbers={game} />
             <ShareActions text={formatSingleGame(lottery, game)} />
+            <SavedNotice />
           </Card>
         </FadeInView>
       )}

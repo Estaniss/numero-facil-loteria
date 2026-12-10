@@ -14,3 +14,11 @@ export function goToGenerate(options: { lottery?: LotteryId; mode?: GenerationMo
     params: { ...options, ts: String(Date.now()) },
   });
 }
+
+export function openSavedGame(id: string): void {
+  router.push({ pathname: '/jogo/[id]', params: { id } });
+}
+
+export function goToMyGames(): void {
+  router.navigate('/meus-jogos');
+}
