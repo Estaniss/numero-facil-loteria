@@ -16,7 +16,7 @@ import { AppText } from './AppText';
 import { usePressScale } from '@/hooks/usePressScale';
 import { colors, radius, shadow } from '@/theme';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 interface ButtonProps {
   label: string;
@@ -40,7 +40,13 @@ export function Button({
   const { scale, onPressIn, onPressOut } = usePressScale();
   const inactive = disabled || loading;
   const textColor =
-    variant === 'primary' ? colors.navy900 : variant === 'ghost' ? colors.gold : colors.white;
+    variant === 'primary'
+      ? colors.navy900
+      : variant === 'ghost'
+        ? colors.gold
+        : variant === 'danger'
+          ? colors.danger
+          : colors.white;
 
   const handlePress = () => {
     if (inactive) return;
@@ -83,7 +89,15 @@ export function Button({
             {content}
           </LinearGradient>
         ) : (
-          <View style={[styles.base, variant === 'secondary' && styles.secondary]}>{content}</View>
+          <View
+            style={[
+              styles.base,
+              variant === 'secondary' && styles.secondary,
+              variant === 'danger' && styles.danger,
+            ]}
+          >
+            {content}
+          </View>
         )}
       </Pressable>
     </Animated.View>
@@ -102,6 +116,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy700,
     borderWidth: 1,
     borderColor: colors.borderStrong,
+  },
+  danger: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,107,107,0.5)',
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   inactive: { opacity: 0.45 },
