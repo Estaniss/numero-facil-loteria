@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatNumber } from '@/core/loteria/configs';
 import { colors, fonts, mix, shadow } from '@/theme';
 
-export type BallTone = 'gold' | 'accent' | 'muted';
+export type BallTone = 'gold' | 'accent' | 'muted' | 'danger';
 
 interface BallProps {
   number?: number;
@@ -13,6 +13,8 @@ interface BallProps {
   size?: number;
   tone?: BallTone;
   accentColor?: string;
+  /** Sem semântica de acessibilidade (o contêiner já descreve a dezena). */
+  decorative?: boolean;
 }
 
 function palette(tone: BallTone, accentColor: string) {
@@ -33,6 +35,12 @@ function palette(tone: BallTone, accentColor: string) {
         text: colors.white,
         glow: accentColor,
       };
+    case 'danger':
+      return {
+        gradient: ['#7A3A4D', '#4E2233', '#341624'] as const,
+        text: '#FFB4B4',
+        glow: '#000000',
+      };
     default:
       return {
         gradient: [colors.navy600, colors.navy700, colors.navy800] as const,
@@ -49,6 +57,7 @@ export function Ball({
   size = 44,
   tone = 'gold',
   accentColor = colors.gold,
+  decorative = false,
 }: BallProps) {
   const { gradient, text, glow } = palette(tone, accentColor);
   const content = label ?? (number === undefined ? '' : formatNumber(number));

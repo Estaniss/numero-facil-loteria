@@ -1,19 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { LotteryCard, OddsCard } from '@/components/lottery';
-import {
-  AppText,
-  Card,
-  FadeInView,
-  Screen,
-  SectionHeader,
-  SegmentedControl,
-} from '@/components/ui';
+import { SingleGamePanel } from '@/components/game';
+import { LotteryChip, OddsCard } from '@/components/lottery';
+import { AppText, FadeInView, Screen, SectionHeader, SegmentedControl } from '@/components/ui';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
 import type { LotteryId } from '@/core/loteria/types';
-import { colors, lotteryAccent } from '@/theme';
+import { colors } from '@/theme';
 import { parseLottery, parseMode, type GenerationMode } from '@/utils/params';
 
 const MODE_OPTIONS = [
@@ -47,40 +41,34 @@ export default function GenerateScreen() {
 
   return (
     <Screen>
-      <FadeInView style={styles.section}>
-        <SectionHeader title="Gerar jogos" caption="Escolha a modalidade e o tipo de geração." />
+      <FadeInView>
+        <SectionHeader title="Gerar jogos" />
       </FadeInView>
 
-      <FadeInView delay={80} style={styles.section}>
-        <AppText variant="label" color={colors.gray}>
-          Modalidade
-        </AppText>
-        <View style={styles.grid}>
+      <FadeInView delay={60} style={styles.section}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
           {LOTTERY_IDS.map((id) => (
-            <LotteryCard
+            <LotteryChip
               key={id}
               lottery={LOTTERIES[id]}
               selected={id === lotteryId}
-              style={styles.gridItem}
               onPress={() => setLotteryId(id)}
             />
           ))}
-        </View>
-      </FadeInView>
-
-      <FadeInView delay={160} style={styles.section}>
-        <AppText variant="label" color={colors.gray}>
-          Tipo de geração
-        </AppText>
+        </ScrollView>
         <SegmentedControl options={MODE_OPTIONS} value={mode} onChange={setMode} />
-        <Card borderColor={lotteryAccent[lotteryId]}>
-          <AppText variant="body" color={colors.gray}>
-            {MODE_DESCRIPTION[mode]}
-          </AppText>
-        </Card>
+        <AppText variant="caption" color={colors.gray}>
+          {MODE_DESCRIPTION[mode]}
+        </AppText>
       </FadeInView>
 
-      <FadeInView delay={240}>
+      {mode === 'single' && <SingleGamePanel key={lotteryId} lottery={lottery} />}
+
+      <FadeInView delay={120}>
         <OddsCard lottery={lottery} />
       </FadeInView>
     </Screen>
@@ -89,6 +77,5 @@ export default function GenerateScreen() {
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  gridItem: { flexBasis: '47.5%', flexGrow: 1 },
+  chips: { gap: 8, paddingRight: 8 },
 });
