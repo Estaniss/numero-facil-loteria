@@ -61,3 +61,17 @@ jest.mock('react-native-google-mobile-ads', () => {
     RewardedAd: { createForAdRequest: jest.fn(fakeAd) },
   };
 });
+
+// Firebase: sem módulos nativos nos testes (os testes de telemetria usam gateways falsos).
+jest.mock('@react-native-firebase/app', () => ({ getApp: jest.fn(() => ({ name: '[DEFAULT]' })) }));
+jest.mock('@react-native-firebase/analytics', () => ({
+  getAnalytics: jest.fn(() => ({ analytics: true })),
+  logEvent: jest.fn(() => Promise.resolve()),
+  setAnalyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@react-native-firebase/crashlytics', () => ({
+  getCrashlytics: jest.fn(() => ({ crashlytics: true })),
+  log: jest.fn(),
+  recordError: jest.fn(),
+  setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+}));

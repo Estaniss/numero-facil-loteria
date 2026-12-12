@@ -14,6 +14,7 @@ import { Stepper } from '../ui/Stepper';
 import { CLOSURE_DEFAULTS } from '@/constants/closureDefaults';
 import { useAds } from '@/contexts/AdsContext';
 import { useHistory } from '@/contexts/HistoryContext';
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import { MAX_CLOSURE_GAMES, totalNumbers } from '@/core/loteria/configs';
 import { generateClosure } from '@/core/loteria/generators';
 import type { ClosureResult, LotteryConfig } from '@/core/loteria/types';
@@ -33,6 +34,7 @@ interface Generated {
 
 export function ClosurePanel({ lottery }: ClosurePanelProps) {
   const { save } = useHistory();
+  const { track, recordError } = useTelemetry();
   const { largeClosureUnlocked, requestLargeClosureUnlock, notifyClosureGenerated } = useAds();
   const defaults = CLOSURE_DEFAULTS[lottery.id];
   const [selection, setSelection] = useState(EMPTY_SELECTION);
@@ -63,8 +65,18 @@ export function ClosurePanel({ lottery }: ClosurePanelProps) {
       save({ mode: 'closure', lottery: lottery.id, result, fixed: selection.fixed });
       setGeneration((value) => value + 1);
       setGenerationError(null);
+      track({
+        name: 'closure_generated',
+        lottery: lottery.id,
+        poolSize: options.poolSize,
+        gamesCount: options.gamesCount,
+        fixedCount: selection.fixed.length,
+        excludedCount: selection.excluded.length,
+        balanceOptimal: result.balance.isOptimal,
+      });
       notifyClosureGenerated();
     } catch (error) {
+      recordError(error, 'generateClosure');
       setGenerationError(
         error instanceof Error ? error.message : 'Não foi possível gerar o fechamento.',
       );

@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ClosurePanel, SingleGamePanel } from '@/components/game';
 import { LotteryChip, OddsCard } from '@/components/lottery';
 import { AppText, FadeInView, Screen, SectionHeader, SegmentedControl } from '@/components/ui';
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
 import type { LotteryId } from '@/core/loteria/types';
 import { colors } from '@/theme';
@@ -23,6 +24,7 @@ const MODE_DESCRIPTION: Record<GenerationMode, string> = {
 };
 
 export default function GenerateScreen() {
+  const { track } = useTelemetry();
   const params = useLocalSearchParams<{ lottery?: string; mode?: string; ts?: string }>();
   const [lotteryId, setLotteryId] = useState<LotteryId>(
     parseLottery(params.lottery) ?? 'lotofacil',
@@ -56,7 +58,10 @@ export default function GenerateScreen() {
               key={id}
               lottery={LOTTERIES[id]}
               selected={id === lotteryId}
-              onPress={() => setLotteryId(id)}
+              onPress={() => {
+                if (id !== lotteryId) track({ name: 'lottery_selected', lottery: id });
+                setLotteryId(id);
+              }}
             />
           ))}
         </ScrollView>

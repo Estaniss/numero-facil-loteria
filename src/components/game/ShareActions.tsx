@@ -3,8 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../ui/AppText';
 import { Button } from '../ui/Button';
 
+import { useTelemetry } from '@/contexts/TelemetryContext';
+import type { LotteryId } from '@/core/loteria/types';
 import { useTransientValue } from '@/hooks/useTransientValue';
 import { copyToClipboard, shareText } from '@/services/sharing';
+import type { TelemetryMode } from '@/services/telemetry';
 import { colors } from '@/theme';
 
 type Feedback = 'copied' | 'copyFailed' | 'shareFailed';
@@ -12,9 +15,13 @@ type Feedback = 'copied' | 'copyFailed' | 'shareFailed';
 interface ShareActionsProps {
   /** Texto já formatado do jogo ou do fechamento. */
   text: string;
+  /** Dados do evento de analytics "jogo compartilhado". */
+  lottery: LotteryId;
+  mode: TelemetryMode;
 }
 
-export function ShareActions({ text }: ShareActionsProps) {
+export function ShareActions({ text, lottery, mode }: ShareActionsProps) {
+  const { track } = useTelemetry();
   const [feedback, showFeedback] = useTransientValue<Feedback>();
 
   const handleCopy = async () => {
@@ -22,7 +29,9 @@ export function ShareActions({ text }: ShareActionsProps) {
   };
 
   const handleShare = async () => {
-    if ((await shareText(text)) === 'error') showFeedback('shareFailed');
+    const outcome = await shareText(text);
+    if (outcome === 'error') showFeedback('shareFailed');
+    else if (outcome === 'shared') track({ name: 'game_shared', lottery, mode });
   };
 
   return (
