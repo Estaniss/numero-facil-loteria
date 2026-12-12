@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import {
   asyncStorageHistory,
   createEntry,
@@ -54,6 +55,7 @@ interface HistoryProviderProps {
 }
 
 export function HistoryProvider({ children, storage = asyncStorageHistory }: HistoryProviderProps) {
+  const { track, recordError } = useTelemetry();
   const [entries, setEntries] = useState<readonly SavedGame[]>([]);
   const [status, setStatus] = useState<HistoryStatus>('loading');
   const [persistError, setPersistError] = useState(false);
@@ -72,11 +74,12 @@ export function HistoryProvider({ children, storage = asyncStorageHistory }: His
         .then(() => {
           if (mounted.current) setPersistError(false);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          recordError(error, 'history.persist');
           if (mounted.current) setPersistError(true);
         });
     },
-    [storage],
+    [storage, recordError],
   );
 
   const commit = useCallback(
@@ -110,10 +113,11 @@ export function HistoryProvider({ children, storage = asyncStorageHistory }: His
         unsavedRef.current = false;
         persist(merged);
       }
-    } catch {
+    } catch (error) {
+      recordError(error, 'history.load');
       if (mounted.current) setStatus('error');
     }
-  }, [persist, storage]);
+  }, [persist, storage, recordError]);
 
   useEffect(() => {
     mounted.current = true;
@@ -131,6 +135,7 @@ export function HistoryProvider({ children, storage = asyncStorageHistory }: His
       save: (draft) => {
         const entry = createEntry(draft);
         commit([entry, ...entriesRef.current]);
+        track({ name: 'game_saved', lottery: entry.lottery, mode: entry.mode });
         return entry;
       },
       remove: (id) => commit(entriesRef.current.filter((entry) => entry.id !== id)),
@@ -139,7 +144,7 @@ export function HistoryProvider({ children, storage = asyncStorageHistory }: His
         load().catch(() => undefined);
       },
     }),
-    [entries, status, persistError, commit, load],
+    [entries, status, persistError, commit, load, track],
   );
 
   return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>;

@@ -11,8 +11,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AdsProvider } from '@/contexts/AdsContext';
 import { HistoryProvider } from '@/contexts/HistoryContext';
+import { TelemetryProvider } from '@/contexts/TelemetryContext';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -34,13 +36,20 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <HistoryProvider>
-      <AdsProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.navy900 } }}
-        />
-      </AdsProvider>
-    </HistoryProvider>
+    <TelemetryProvider>
+      <ErrorBoundary>
+        <HistoryProvider>
+          <AdsProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.navy900 },
+              }}
+            />
+          </AdsProvider>
+        </HistoryProvider>
+      </ErrorBoundary>
+    </TelemetryProvider>
   );
 }

@@ -11,6 +11,7 @@ import { Card } from '../ui/Card';
 import { FadeInView } from '../ui/FadeInView';
 
 import { useHistory } from '@/contexts/HistoryContext';
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import { generateSingleGame } from '@/core/loteria/generators';
 import type { LotteryConfig } from '@/core/loteria/types';
 import { validateSingleGameOptions } from '@/core/loteria/validators';
@@ -29,6 +30,7 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
   const [generationError, setGenerationError] = useState<string | null>(null);
 
   const { save } = useHistory();
+  const { track, recordError } = useTelemetry();
   const accent = lotteryAccent[lottery.id];
   const validation = useMemo(
     () => validateSingleGameOptions(lottery, selection),
@@ -42,9 +44,16 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
       const generated = generateSingleGame(lottery, selection);
       setGame(generated);
       save({ mode: 'single', lottery: lottery.id, game: generated });
+      track({
+        name: 'single_game_generated',
+        lottery: lottery.id,
+        fixedCount: selection.fixed.length,
+        excludedCount: selection.excluded.length,
+      });
       setGeneration((value) => value + 1);
       setGenerationError(null);
     } catch (error) {
+      recordError(error, 'generateSingleGame');
       setGenerationError(error instanceof Error ? error.message : 'Não foi possível gerar o jogo.');
     }
   };
@@ -77,7 +86,11 @@ export function SingleGamePanel({ lottery }: SingleGamePanelProps) {
               </AppText>
             </View>
             <GameBalls numbers={game} />
-            <ShareActions text={formatSingleGame(lottery, game)} />
+            <ShareActions
+              text={formatSingleGame(lottery, game)}
+              lottery={lottery.id}
+              mode="single"
+            />
             <SavedNotice />
           </Card>
         </FadeInView>

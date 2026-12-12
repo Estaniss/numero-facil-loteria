@@ -72,7 +72,11 @@ export function ClosureResultCard({ lottery, result, fixed }: ClosureResultCardP
           />
         )}
 
-        <ShareActions text={formatClosure(lottery, result, fixed)} />
+        <ShareActions
+          text={formatClosure(lottery, result, fixed)}
+          lottery={lottery.id}
+          mode="closure"
+        />
       </Card>
 
       <Card>

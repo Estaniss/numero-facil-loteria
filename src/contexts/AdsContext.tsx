@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import {
   admobGateway,
   InterstitialController,
@@ -56,6 +57,7 @@ export function AdsProvider({
   gateway = admobGateway,
   now = Date.now,
 }: AdsProviderProps) {
+  const { track, recordError } = useTelemetry();
   const [ready, setReady] = useState(false);
   const [unlockExpiresAt, setUnlockExpiresAt] = useState<number | null>(null);
 
@@ -79,14 +81,14 @@ export function AdsProvider({
         controllers.interstitial.preload();
         controllers.rewarded.preload();
       })
-      .catch(() => undefined); // sem SDK, o app segue sem anúncios
+      .catch((error: unknown) => recordError(error, 'ads.initialize')); // sem SDK, o app segue sem anúncios
     return () => {
       cancelled = true;
       readyRef.current = false;
       controllers.interstitial.dispose();
       controllers.rewarded.dispose();
     };
-  }, [gateway, controllers]);
+  }, [gateway, controllers, recordError]);
 
   // Encerra a liberação no horário certo.
   useEffect(() => {
@@ -107,12 +109,13 @@ export function AdsProvider({
       if (outcome === 'granted') {
         setUnlockExpiresAt(now() + UNLOCK_DURATION_MS);
         controllers.interstitial.markAdShown();
+        track({ name: 'rewarded_ad_completed' });
       }
       return outcome;
     } catch {
       return 'unavailable';
     }
-  }, [controllers, now]);
+  }, [controllers, now, track]);
 
   const notifyClosureGenerated = useCallback(() => {
     if (readyRef.current) controllers.interstitial.onClosureGenerated();

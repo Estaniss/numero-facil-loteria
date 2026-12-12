@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "294888342575",
+    "project_id": "numerofacilloteria",
+    "storage_bucket": "numerofacilloteria.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:294888342575:android:b676c11de58140220f72da",
+        "android_client_info": {
+          "package_name": "com.estanis.numerofacilloteria"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBLqgpVEwJfpp7ucsyI59DDKTZuVSoPVxQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

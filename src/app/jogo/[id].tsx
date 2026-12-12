@@ -45,7 +45,7 @@ function SavedGameContent({ entry }: { entry: SavedGame }) {
   return (
     <Card borderColor={accent}>
       <GameBalls numbers={game} />
-      <ShareActions text={formatSingleGame(lottery, game)} />
+      <ShareActions text={formatSingleGame(lottery, game)} lottery={entry.lottery} mode="single" />
     </Card>
   );
 }

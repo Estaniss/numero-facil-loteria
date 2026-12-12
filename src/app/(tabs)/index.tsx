@@ -14,12 +14,14 @@ import {
   SectionHeader,
 } from '@/components/ui';
 import { useHistory } from '@/contexts/HistoryContext';
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
 import { colors, radius, shadow } from '@/theme';
 import { goToGenerate, goToMyGames, openSavedGame } from '@/utils/navigation';
 
 export default function HomeScreen() {
   const { entries } = useHistory();
+  const { track } = useTelemetry();
   const recent = entries.slice(0, 3);
 
   return (
@@ -83,7 +85,10 @@ export default function HomeScreen() {
               key={id}
               lottery={LOTTERIES[id]}
               style={styles.gridItem}
-              onPress={() => goToGenerate({ lottery: id })}
+              onPress={() => {
+                track({ name: 'lottery_selected', lottery: id });
+                goToGenerate({ lottery: id });
+              }}
             />
           ))}
         </View>
