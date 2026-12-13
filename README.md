@@ -52,6 +52,26 @@ eas submit --platform android                        # envia ao teste interno co
 O `versionCode` é incrementado pelo EAS (`appVersionSource: remote` + `autoIncrement`). Para uma nova
 versão visível ao usuário, altere `version` no `app.json`.
 
+### Gerar a versão da loja (script)
+
+```bash
+npm run release -- patch          # 1.0.0 -> 1.0.1   (ou: minor, major, ou uma versão como 1.4.0)
+npm run release -- minor --submit --push
+npm run release -- patch --dry-run   # mostra o que seria feito, sem alterar nada
+```
+
+O script (`scripts/release.js`): confere que o git está limpo e que você está logado no EAS, roda
+`typecheck`, `lint` e testes, sobe a versão em `app.json`, `package.json` e `package-lock.json`, cria o
+commit `chore(release): vX.Y.Z` e a tag `vX.Y.Z`, compila o AAB de produção no EAS e baixa o arquivo para
+`dist/numero-facil-loteria-<versão>-<versionCode>.aab`. Se o build falhar, o commit e a tag são desfeitos e a
+versão volta ao que era (use `--keep-on-failure` para mantê-los).
+
+- `--submit` envia o build à Play Store (faixa e status definidos no `eas.json`); `--push` envia commit e tag ao git;
+  `--no-wait` só enfileira o build; `--no-download` não baixa o arquivo; `--skip-checks` pula as validações.
+- O `versionCode` é do EAS (`appVersionSource: remote` + `autoIncrement`). Se o app já estiver na Play Store com
+  um `versionCode` maior que o do EAS, alinhe uma vez com `eas build:version:set -p android`.
+- Atalhos: `npm run release:patch`, `release:minor`, `release:major` e `release:dry`.
+
 ### Checklist antes de publicar
 - [ ] App e 3 blocos de anúncio criados no AdMob; variáveis `ADMOB_*` no ambiente `production` do EAS.
 - [ ] Projeto Firebase com o package `com.estanis.numerofacilloteria`; `google-services.json` no EAS.
