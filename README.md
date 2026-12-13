@@ -14,6 +14,16 @@ npm run typecheck && npm run lint && npm test
 Estrutura: `src/core/loteria` (regras e matemática, TypeScript puro), `src/services` (anúncios, histórico,
 telemetria, compartilhamento), `src/contexts`, `src/components`, `src/app` (rotas do Expo Router).
 
+## Desempenho e tamanho
+
+- Fontes e ícones se importam por caminho específico (`@expo/vector-icons/Ionicons`,
+  `@expo-google-fonts/inter/400Regular`). O Metro não elimina código morto: importar o pacote inteiro leva
+  dezenas de `.ttf` ao app (eram 37 fontes / 10 MB; hoje são 6 / 2 MB). `bundleGuards.test.ts` impede a regressão.
+- A grade de dezenas usa células memoizadas e um callback estável: tocar numa dezena renderiza só ela
+  (`performance.test.tsx` mede isso). Os painéis de jogo avulso e de fechamento são montados na primeira vez que
+  são usados, e a lista de jogos salvos aparece de 20 em 20.
+- Contas pesadas (probabilidades do conjunto) rodam em blocos curtos, sem travar a tela.
+
 ## Variáveis de ambiente (EAS)
 
 `app.config.ts` lê estas variáveis. Fora de produção, os anúncios usam IDs de teste do Google.

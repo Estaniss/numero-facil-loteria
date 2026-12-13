@@ -8,6 +8,7 @@ import { AppText, FadeInView, Screen, SectionHeader, SegmentedControl } from '@/
 import { useTelemetry } from '@/contexts/TelemetryContext';
 import { LOTTERIES, LOTTERY_IDS } from '@/core/loteria/configs';
 import type { LotteryId } from '@/core/loteria/types';
+import { useMountedOnce } from '@/hooks/useMountedOnce';
 import { colors } from '@/theme';
 import { parseLottery, parseMode, type GenerationMode } from '@/utils/params';
 
@@ -40,6 +41,9 @@ export default function GenerateScreen() {
   }, [params.lottery, params.mode, params.ts]);
 
   const lottery = LOTTERIES[lotteryId];
+  // Cada painel só é montado na primeira vez que é usado e depois permanece montado.
+  const singleMounted = useMountedOnce(mode === 'single');
+  const closureMounted = useMountedOnce(mode === 'closure');
 
   return (
     <Screen>
@@ -71,13 +75,17 @@ export default function GenerateScreen() {
         </AppText>
       </FadeInView>
 
-      {/* Os dois painéis ficam montados para não perder resultado e seleção ao alternar o tipo. */}
-      <View style={mode === 'single' ? undefined : styles.hidden}>
-        <SingleGamePanel key={`single-${lotteryId}`} lottery={lottery} />
-      </View>
-      <View style={mode === 'closure' ? undefined : styles.hidden}>
-        <ClosurePanel key={`closure-${lotteryId}`} lottery={lottery} />
-      </View>
+      {/* Depois de usados, os painéis ficam montados para não perder resultado e seleção. */}
+      {singleMounted && (
+        <View style={mode === 'single' ? undefined : styles.hidden}>
+          <SingleGamePanel key={`single-${lotteryId}`} lottery={lottery} />
+        </View>
+      )}
+      {closureMounted && (
+        <View style={mode === 'closure' ? undefined : styles.hidden}>
+          <ClosurePanel key={`closure-${lotteryId}`} lottery={lottery} />
+        </View>
+      )}
 
       <FadeInView delay={120}>
         <OddsCard lottery={lottery} />

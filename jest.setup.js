@@ -10,12 +10,12 @@ jest.mock('expo-haptics', () => ({
 }));
 
 // Os ícones carregam fonte de forma assíncrona; no teste basta um marcador estático.
-jest.mock('@expo/vector-icons', () => {
+jest.mock('@expo/vector-icons/Ionicons', () => {
   const React = require('react');
   const { Text } = require('react-native');
   const Ionicons = ({ name }) => React.createElement(Text, { testID: `icon-${name}` });
   Ionicons.glyphMap = {};
-  return { Ionicons };
+  return { __esModule: true, default: Ionicons };
 });
 
 jest.mock('expo-clipboard', () => ({

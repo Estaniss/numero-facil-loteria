@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatNumber } from '@/core/loteria/configs';
@@ -51,7 +52,7 @@ function palette(tone: BallTone, accentColor: string) {
 }
 
 /** Bola numerada: elemento central da identidade visual do app. */
-export function Ball({
+export const Ball = memo(function Ball({
   number,
   label,
   size = 44,
@@ -107,7 +108,7 @@ export function Ball({
       </LinearGradient>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import { HistoryCard } from '@/components/history';
@@ -14,8 +15,13 @@ import { useHistory } from '@/contexts/HistoryContext';
 import { colors } from '@/theme';
 import { openSavedGame } from '@/utils/navigation';
 
+/** Quantos jogos aparecem por vez (cada cartão tem várias bolas; evita montar centenas de uma só vez). */
+const PAGE_SIZE = 20;
+
 export default function MyGamesScreen() {
   const { entries, status, persistError, clear, reload } = useHistory();
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const remaining = entries.length - visibleCount;
 
   const confirmClear = () =>
     Alert.alert(
@@ -66,9 +72,16 @@ export default function MyGamesScreen() {
 
       {entries.length > 0 && (
         <FadeInView style={styles.list}>
-          {entries.map((entry) => (
-            <HistoryCard key={entry.id} entry={entry} onPress={() => openSavedGame(entry.id)} />
+          {entries.slice(0, visibleCount).map((entry) => (
+            <HistoryCard key={entry.id} entry={entry} onOpen={openSavedGame} />
           ))}
+          {remaining > 0 && (
+            <Button
+              label={`Mostrar mais (${remaining} restantes)`}
+              variant="secondary"
+              onPress={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            />
+          )}
           <Button label="Limpar histórico" variant="danger" onPress={confirmClear} />
         </FadeInView>
       )}

@@ -91,6 +91,26 @@ describe('Meus jogos', () => {
     expect(push).toHaveBeenCalledWith({ pathname: '/jogo/[id]', params: { id: older.id } });
   });
 
+  it('mostra 20 jogos por vez e carrega os demais sob demanda', async () => {
+    await seed(Array.from({ length: 45 }, (_, i) => single(new Date(2026, 0, 1, 0, i))));
+    withHistory(<MyGamesScreen />);
+    expect(await screen.findAllByLabelText(/^Mega-Sena, Jogo avulso/)).toHaveLength(20);
+
+    fireEvent.press(screen.getByLabelText('Mostrar mais (25 restantes)'));
+    expect(screen.getAllByLabelText(/^Mega-Sena, Jogo avulso/)).toHaveLength(40);
+
+    fireEvent.press(screen.getByLabelText('Mostrar mais (5 restantes)'));
+    expect(screen.getAllByLabelText(/^Mega-Sena, Jogo avulso/)).toHaveLength(45);
+    expect(screen.queryByLabelText(/^Mostrar mais/)).toBeNull();
+  });
+
+  it('com até 20 jogos não mostra o botão "Mostrar mais"', async () => {
+    await seed(Array.from({ length: 20 }, (_, i) => single(new Date(2026, 0, 1, 0, i))));
+    withHistory(<MyGamesScreen />);
+    expect(await screen.findAllByLabelText(/^Mega-Sena, Jogo avulso/)).toHaveLength(20);
+    expect(screen.queryByLabelText(/^Mostrar mais/)).toBeNull();
+  });
+
   it('limpa o histórico só depois da confirmação', async () => {
     await seed([single(new Date(2026, 11, 8)), single(new Date(2026, 11, 9))]);
     withHistory(<MyGamesScreen />);

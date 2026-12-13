@@ -107,7 +107,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {recent.map((entry) => (
-              <HistoryCard key={entry.id} entry={entry} onPress={() => openSavedGame(entry.id)} />
+              <HistoryCard key={entry.id} entry={entry} onOpen={openSavedGame} />
             ))}
             {entries.length > recent.length && (
               <Button label="Ver todos os jogos" variant="ghost" onPress={goToMyGames} />

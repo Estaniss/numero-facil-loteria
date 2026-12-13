@@ -1,4 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GameBalls } from '../game/GameBalls';
@@ -12,7 +13,8 @@ import { formatDateTime } from '@/utils/format';
 
 interface HistoryCardProps {
   entry: SavedGame;
-  onPress: () => void;
+  /** Estável entre renderizações (ex.: uma função de módulo), para o cartão não renderizar de novo. */
+  onOpen: (id: string) => void;
 }
 
 export function modeLabel(entry: SavedGame): string {
@@ -21,7 +23,7 @@ export function modeLabel(entry: SavedGame): string {
 }
 
 /** Resumo de um jogo salvo; toque para abrir os detalhes. */
-export function HistoryCard({ entry, onPress }: HistoryCardProps) {
+export const HistoryCard = memo(function HistoryCard({ entry, onOpen }: HistoryCardProps) {
   const lottery = LOTTERIES[entry.lottery];
   const accent = lotteryAccent[entry.lottery];
   const date = formatDateTime(entry.createdAt);
@@ -32,7 +34,7 @@ export function HistoryCard({ entry, onPress }: HistoryCardProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${lottery.name}, ${mode}, ${date}`}
-      onPress={onPress}
+      onPress={() => onOpen(entry.id)}
     >
       <Card borderColor={accent}>
         <View style={styles.header}>
@@ -65,7 +67,7 @@ export function HistoryCard({ entry, onPress }: HistoryCardProps) {
       </Card>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
