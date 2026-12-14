@@ -243,9 +243,19 @@ async function main() {
   step(`Compilando no EAS (${options.wait ? 'aguardando o término' : 'só enfileirando'})`);
   let build = null;
   try {
-    const result = sh.capture(
-      `${eas} build --platform android --profile ${options.profile} --non-interactive --json${options.wait ? '' : ' --no-wait'}`,
-    );
+   const easEnvironment =
+  options.profile === 'production' ? 'production' : options.profile;
+
+const appEnv =
+  options.profile === 'production' ? 'production' : 'preview';
+
+const buildCommand =
+  `${eas} env:exec ${easEnvironment} ` +
+  `"npx cross-env APP_ENV=${appEnv} ${eas} build ` +
+  `--platform android --profile ${options.profile} ` +
+  `--non-interactive --json${options.wait ? '' : ' --no-wait'}"`;
+
+const result = sh.capture(buildCommand);
     if (!result.ok) throw new ReleaseError('O EAS retornou erro no build.');
     if (!options.dryRun) {
       const builds = lib.parseBuildOutput(result.out);
