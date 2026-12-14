@@ -35,6 +35,18 @@ telemetria, compartilhamento), `src/contexts`, `src/components`, `src/app` (rota
 | `ADMOB_BANNER_ID`, `ADMOB_INTERSTITIAL_ID`, `ADMOB_REWARDED_ID` | IDs dos blocos (`ca-app-pub-…/…`). |
 | `GOOGLE_SERVICES_JSON` | Arquivo `google-services.json` (variável do tipo arquivo no EAS). |
 
+Cadastre as variáveis do ambiente `production` do EAS (uma vez; o comando pergunta nome, valor e visibilidade):
+
+```bash
+eas env:create          # ADMOB_ANDROID_APP_ID, ADMOB_BANNER_ID, ADMOB_INTERSTITIAL_ID, ADMOB_REWARDED_ID
+eas env:list production # confere o que está cadastrado
+```
+
+Se o build de produção falhar com `expo config ... exited with non-zero code: 1`, é o `app.config.ts` recusando a
+configuração (o EAS esconde a mensagem). Veja o motivo com `APP_ENV=production npx expo config --type public`.
+Para validar o fluxo de release antes de ter os IDs reais, use `npm run release -- patch --profile preview`
+(APK com anúncios de teste).
+
 **Em produção os quatro IDs do AdMob são obrigatórios**: o build falha se faltar algum ou se for ID de teste.
 Sem `google-services.json` o app compila sem Analytics/Crashlytics (e o build de produção avisa).
 Localmente, um `google-services.json` na raiz liga o Firebase automaticamente (o arquivo fica no `.gitignore`).

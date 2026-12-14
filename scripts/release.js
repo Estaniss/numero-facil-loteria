@@ -91,6 +91,26 @@ function createRunner(dryRun) {
   };
 }
 
+/**
+ * O EAS esconde a mensagem quando a configuração do app (app.config.ts) falha e mostra só
+ * "expo config exited with non-zero code". Esta dica aponta como ver o motivo real.
+ */
+function printBuildHint(profile) {
+  log(
+    '\nDica: se o erro citar "expo config ... non-zero code", a configuração do app foi recusada.',
+  );
+  if (profile === 'production') {
+    log(
+      '  No perfil production o app.config.ts exige os 4 IDs reais do AdMob nas variáveis do EAS.',
+    );
+    log('  Veja a mensagem completa:   APP_ENV=production npx expo config --type public');
+    log('  Cadastre as variáveis:      eas env:create   (ambiente production; veja o README)');
+    log('  Para testar só o fluxo:     npm run release -- patch --profile preview');
+  } else {
+    log('  Veja a mensagem completa:   npx expo config --type public');
+  }
+}
+
 function confirm(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) =>
@@ -239,6 +259,7 @@ async function main() {
     }
   } catch (error) {
     rollback();
+    printBuildHint(options.profile);
     throw error;
   }
 

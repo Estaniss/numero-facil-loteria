@@ -27,6 +27,18 @@
           "backgroundColor": "#10182B"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "appEnv": "development",
+      "admob": {
+        "banner": "",
+        "interstitial": "",
+        "rewarded": ""
+      },
+      "router": {},
+      "eas": {
+        "projectId": "95b0c7db-2004-46c4-8861-95287f3e8391"
+      }
+    }
   }
 }
